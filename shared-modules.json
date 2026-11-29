@@ -307,6 +307,11 @@
       "resources": [],
       "why": "MIME sniffing, filename safety and size validation on bytes the caller already holds. It talks to nothing; the storage client stays in the consuming app."
     },
+    "optinHealthProbe": {
+      "owner": "@/web-core/optinHealthProbe",
+      "resources": [],
+      "why": "server-only check that a request is the optin-health monitor (sentinel address shape plus constant-time secret-header compare). Owns no external system. Kept apart from validation.ts because it imports node:crypto and validation.ts is reachable from browser bundles."
+    },
     "validation": {
       "owner": "@/web-core/validation",
       "resources": [
