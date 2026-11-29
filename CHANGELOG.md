@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-11-29] — keep validation.ts browser-safe: optin-health probe moved to its own server-only file
+
+### Fixed
+- `validation.ts` imported `node:crypto` (added 2026-11-27 with `isAuthenticatedOptinHealthProbe`). Browser bundles import that file for `EMAIL_RE`, so a consumer's esbuild widget build failed ("Could not resolve node:crypto") on the 2026-11-29 bump and its production deploy errored.
+
+### Changed
+- `isAuthenticatedOptinHealthProbe` and `OPTIN_HEALTH_SECRET_HEADER` moved from `validation.ts` to the new server-only `optinHealthProbe.ts` (import `@/web-core/optinHealthProbe`). No consumer used either yet. `isOptinHealthSentinel` stays in `validation.ts`.
+
+### Added
+- Guard test: `validation.ts` must contain no `node:` import, so a Node built-in can't re-enter a file browser code reaches.
+
 ## [2026-11-26c] — optin-health captcha exemption now needs a secret header (estate issue c12d191c)
 
 ### Added
