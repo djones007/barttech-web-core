@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-11-30] — storage-path gate skips nested git worktrees
+
+### Fixed
+- `scripts/check-storage-path-traversal.mjs` scanned `.worktrees/` and `.claude/` copies of other branches, so a local pre-push check could fail on files CI never checks out.
+
 ## [2026-11-29] — keep validation.ts browser-safe: optin-health probe moved to its own server-only file
 
 ### Fixed

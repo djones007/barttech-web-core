@@ -55,6 +55,8 @@ const SKIP_DIRS = new Set([
   "node_modules", ".next", ".git", "dist", "build", ".vercel", ".turbo", "coverage", ".testbuild",
   "out", ".output", "storybook-static",
   "public",
+  // Nested git worktrees: untracked copies of other branches, never in a CI checkout.
+  ".worktrees", ".claude",
 ]);
 // The vendored submodules are gated in their own repo; a consumer must not re-check them.
 const SKIP_PATH = /(^|\/)(web-core|app-ui|lms)(\/|$)/;
