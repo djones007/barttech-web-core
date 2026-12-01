@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-12-01] — cross-spawn 7.0.6 → 7.1.2 (GHSA-ghv9-86vm-4v8m)
+
+### Fixed
+- **`cross-spawn` bumped to 7.1.2 in `package-lock.json`** (dev dependency via ESLint; Windows-only command-injection advisory GHSA-ghv9-86vm-4v8m, affected 7.0.0–7.0.6). Lockfile-only change, no code or production-dependency change. Fix Engine e9e3f58b / 7ab6110a.
+
 ## [2026-11-30] — storage-path gate skips nested git worktrees
 
 ### Fixed
