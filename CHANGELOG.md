@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-12-02] — mfaCodeStep: shared second-factor code step
+
+### Added
+- `mfaCodeStep.ts` (+ test, registered in `shared-modules.json`): `getMfaStatus()` reads a status function whose name and setup URL the app passes in (a missing function reads as "no enforcement yet", any other error fails closed), `mfaNextStep()` maps the state to continue / code / setup / signin, and `verifyMfaCode()` challenges and verifies the TOTP factor. For apps that sign people in against an auth project whose database enforces two-factor.
+
 ## [2026-12-01] — cross-spawn 7.0.6 → 7.1.2 (GHSA-ghv9-86vm-4v8m)
 
 ### Fixed

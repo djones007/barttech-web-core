@@ -51,6 +51,11 @@
       "resources": [],
       "why": "the signed-timestamp scheme for server-to-server producer requests: HMAC over `{timestamp}.{body}` plus a tolerance window, so a captured signed body cannot be replayed later. A pure function over a body and a secret; it owns no table or endpoint. Producers sign through this module (the shared bartmail helper does) and receivers verify through it. Runtimes without Node crypto re-implement the documented two-line format, and must say so where they do."
     },
+    "mfaCodeStep": {
+      "owner": "@/web-core/mfaCodeStep",
+      "resources": [],
+      "why": "the second-factor code step for apps signing people in against an auth project whose database enforces two-factor: read a status function, then challenge and verify the authenticator code. A pure function over a client; it owns no table or endpoint. The database stays the boundary."
+    },
     "bartmail": {
       "owner": "@/web-core/bartmail",
       "resources": [
