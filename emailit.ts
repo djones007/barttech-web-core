@@ -91,6 +91,13 @@ export interface EmailitSendOptions {
   endpoint?: string;
   /** Log prefix so a shared warning is attributable to its caller. */
   label?: string;
+  /**
+   * Whether the provider's error reply text may be logged and returned in `body`. Default true (unchanged). Set false for a send whose
+   * recipient is a private individual: a provider error can quote the recipient address, and the log line (and any error-report
+   * breadcrumb built from it) would carry it. With false the status code and attempt count are still logged and returned, the reply text
+   * is not, and `body` stays undefined. Retry-after handling still reads the reply internally.
+   */
+  logResponseBody?: boolean;
 }
 
 export interface EmailitSendResult {
@@ -99,7 +106,7 @@ export interface EmailitSendResult {
   attempts: number;
   /** Last HTTP status, when a response was received at all. */
   status?: number;
-  /** First 300 chars of the last error body — safe to put in an error report. */
+  /** First 300 chars of the last error body — safe to put in an error report. Absent when `logResponseBody: false` was passed. */
   body?: string;
   /** Set when the final failure was a thrown fetch rather than an HTTP error. */
   transportError?: string;
@@ -233,6 +240,7 @@ export async function sendEmailitEmail(
   const maxAttempts = opts?.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
   const endpoint = opts?.endpoint ?? DEFAULT_ENDPOINT;
   const label = opts?.label ?? "emailit";
+  const logResponseBody = opts?.logResponseBody !== false;
 
   // EVERY send is multipart/alternative. `text` is optional on the message type
   // for callers' convenience, but omitting it must NOT produce an HTML-only
@@ -285,7 +293,7 @@ export async function sendEmailitEmail(
     }
 
     const body = (await res.text().catch(() => "")).slice(0, 300);
-    last = { ok: false, attempts: attempt, status: res.status, body };
+    last = { ok: false, attempts: attempt, status: res.status, ...(logResponseBody ? { body } : {}) };
 
     const retryable = res.status === 429 || res.status >= 500;
     if (!retryable || attempt === maxAttempts) break;
@@ -307,7 +315,7 @@ export async function sendEmailitEmail(
   console.error(
     `[${label}] Emailit send failed after ${last.attempts} attempt(s):`,
     last.status ?? last.transportError,
-    last.body ?? ""
+    logResponseBody ? (last.body ?? "") : ""
   );
   return last;
 }
