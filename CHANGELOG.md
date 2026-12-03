@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-12-02b] — emailit: option to keep the provider error text out of logs
+
+### Added
+- `sendEmailitEmail` option `logResponseBody` (default `true`, so every existing caller is unchanged). Pass `false` for a send to a private individual: the provider's error reply text (which can quote the recipient address) is then neither logged nor returned in `body`. Status code, attempt count and transport errors are still logged and returned. Test: `emailitNoBodyLog.test.ts`.
+
 ## [2026-12-02] — mfaCodeStep: shared second-factor code step
 
 ### Added
