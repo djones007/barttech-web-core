@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-12-06] — scaffold gate: reject placeholder CLAUDE.md stubs
+
+### Added
+- `check-scaffold-metadata.mjs` now also fails on any tracked CLAUDE.md still carrying the auto-created line "TODO: Describe the purpose of this folder" (check 3). Switched on only after the estate's stubs were replaced with real descriptions (PRs per repo, 2026-12-06). A consumer meets it only when it bumps its web-core pin, so merge the stub PRs first. Vendored web-core, app-ui and lms folders are skipped.
+
 ## [2026-12-02b] — emailit: option to keep the provider error text out of logs
 
 ### Added
