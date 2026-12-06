@@ -25,6 +25,11 @@
  *      and no generic "<framework> Template" stand-in title.
  *   2. No `REPLACE_WITH_<TOKEN>` survives anywhere in tracked source in a
  *      position that actually executes.
+ *   3. No tracked CLAUDE.md still carries the auto-created stub line
+ *      "TODO: Describe the purpose of this folder" (added 2026-12-06, once the
+ *      estate had been cleaned of the 124 stubs that existed then). A stub is a
+ *      folder nobody explained; the check keeps a new one from being merged
+ *      unread. Waive a file only by deleting it or writing the real paragraph.
  *
  * WHAT IT DELIBERATELY DOES NOT CHECK
  * Placeholder body copy on legal pages (`<p>TODO: pricing and refunds</p>`).
@@ -243,6 +248,38 @@ for (const file of tracked) {
 }
 
 // ---------------------------------------------------------------------------
+// 3. Placeholder CLAUDE.md stubs (the hook-written "TODO: Describe the purpose
+//    of this folder" line). Tracked files only; vendored submodules are gated
+//    in their own repo.
+// ---------------------------------------------------------------------------
+const CLAUDE_MD_STUB = /TODO: Describe the purpose of this folder/;
+let trackedDocs = [];
+try {
+  trackedDocs = execSync("git ls-files 'CLAUDE.md' '**/CLAUDE.md'", { encoding: "utf8", cwd: ROOT })
+    .split("\n")
+    .filter(Boolean)
+    .filter((f) => !/(^|\/)(web-core|app-ui|lms|node_modules)(\/|$)/.test(f));
+} catch (e) {
+  console.log(`::error::Could not list tracked CLAUDE.md files — this gate cannot run. ${e.message}`);
+  process.exit(1);
+}
+for (const file of trackedDocs) {
+  let raw;
+  try { raw = readWithinRoot(ROOT, file); } catch { continue; }
+  const idx = raw.split("\n").findIndex((l) => CLAUDE_MD_STUB.test(l));
+  if (idx < 0) continue;
+  findings.push({
+    file,
+    line: idx + 1,
+    what: "placeholder CLAUDE.md stub",
+    detail:
+      "This file was auto-created empty and never filled in. Replace the placeholder with one real" +
+      " paragraph on what the folder is for and how it works, or delete the file if it adds nothing.",
+    text: "",
+  });
+}
+
+// ---------------------------------------------------------------------------
 // A bare annotation is a failure in its own right.
 // ---------------------------------------------------------------------------
 for (const file of tracked) {
@@ -284,5 +321,6 @@ if (findings.length) {
 console.log(
   `Scaffold-metadata gate OK — ${layoutPath ?? "no layout"} clean,` +
     ` ${tracked.length} tracked source file(s) carry no unreplaced scaffold token,` +
+    ` ${trackedDocs.length} tracked CLAUDE.md file(s) carry no placeholder stub,` +
     ` ${notes.length} note(s).`
 );
