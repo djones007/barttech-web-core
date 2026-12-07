@@ -64,6 +64,12 @@ jobs:
       - name: Design-standard ratchet gate proves itself both ways
         if: always()
         run: node scripts/check-design-standard.mjs --self-test
+      - name: Changelog-entry gate proves itself both ways
+        if: always()
+        run: node scripts/check-changelog-entry.mjs --self-test
+      - name: A code change must add a CHANGELOG entry
+        if: github.event_name == 'pull_request'
+        run: node scripts/check-changelog-entry.mjs
 
       # This is this repo's OWN tree, checked directly against the local script —
       # not the same thing as `check-third-party-fonts.test.ts` above (`npm test`),

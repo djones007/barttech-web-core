@@ -511,3 +511,5 @@ a CI step that fetches the raw file.
   (#888 on #2a2a2a, 4.05:1).
 
 - `check-foreign-service-key.mjs` — fails a repo whose source or config files reference another app's service-role key. The caller names the forbidden env-var prefixes (`--forbid A,B` or `.foreign-service-key.json`); the owning repo is exempt (`--owner <package name>`). Scans `.env.example` and workflows too, skips docs, lockfiles, `node_modules` and the web-core submodule, and fails if it scanned nothing or was given no prefixes. Exceptions: inline `// foreign-service-key-ok: <reason>` (reason required). Consumers fetch it in CI like the other fetched gates.
+
+- `check-changelog-entry.mjs` — a change touching anything other than markdown or lockfiles must add a new `## [` heading to `CHANGELOG.md` in the same diff (PR base from the event payload, else `--base`). Judges only what the change adds. Exempt: dependency-bot actor/branch (`dependabot/`) and `fx/` branches; `CHANGELOG_EXEMPT_BRANCH_PREFIXES` adds more. Could not run (no base, git error) exits 2, never 0. `--self-test` builds a throwaway repo. Consumers fetch it pinned by `WEB_CORE_REF`. Plain Node, no dependencies.

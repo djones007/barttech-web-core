@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-12-07] — changelog-entry gate
+
+### Added
+- `scripts/check-changelog-entry.mjs`: fails a pull request that changes anything other than markdown or lockfiles without adding a `## [` entry to `CHANGELOG.md`. Judges only what the change adds. Dependency-bot and `fx/` branches are exempt (`CHANGELOG_EXEMPT_BRANCH_PREFIXES` adds more). A missing base commit or git error exits 2, never a pass. `--self-test` runs in this repo's CI. Consumers fetch it pinned by `WEB_CORE_REF` once their ci.yml step is rolled out.
+
 ## [2026-12-06] — scaffold gate: reject placeholder CLAUDE.md stubs
 
 ### Added
