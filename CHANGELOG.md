@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-12-07b] — Two rule gates: un-awaited lead-store calls and squeezed mobile flex rows
+
+### Added
+- `scripts/check-unawaited-lead-store.mjs` (Dom rule email/154d): fails a `bartmailOptin`/`bartmailPurchase` call that is bare, `void`ed, `.catch()`ed without an await, held in a never-awaited variable or array, or inside an unawaited `Promise.all`/`allSettled`; also a client optin `fetch` whose `.ok`/`.status` is never read. Escape `// lead-store-await-ok: <reason>`. 0 hits across the 9 consumer repos today.
+- `scripts/check-mobile-flex-rows.mjs` (Dom rule web/c58b): fails a flex row with a `shrink-0` action child beside content unless the parent is `flex-col` with a breakpoint `*:flex-row`. Icons, inputs, badges, `inline-flex`, `flex-wrap`, grid and breakpoint-only rows are excluded. Escape `// mobile-flex-ok: <reason>`.
+- Both are per-file ratchets: a consumer commits its baseline at rollout (`--write-baseline`, `.unawaited-lead-store-baseline.json` / `.mobile-flex-rows-baseline.json`) and only new hits fail. Existing mobile hits at rollout: 41 across four consumer repos. Self-tests run in `npm test`. Not yet in any consumer CI.
+
 ## [2026-12-07] — changelog-entry gate
 
 ### Added
