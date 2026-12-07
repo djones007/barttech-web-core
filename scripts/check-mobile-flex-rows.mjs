@@ -90,7 +90,6 @@ function trackedFiles() {
 }
 
 const ACTION_TAGS = new Set(["a", "button"]);
-const isOpening = (n) => ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n);
 const tagOf = (el) => (ts.isJsxElement(el) ? el.openingElement : el).tagName.getText();
 const openingOf = (el) => (ts.isJsxElement(el) ? el.openingElement : el);
 
