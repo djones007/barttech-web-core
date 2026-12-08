@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-12-08] — funnelFallbacks: deliver skipped information another way
+
+### Added
+- `funnelFallbacks.ts` (+ test, registered in `shared-modules.json`): tracks, in the browser and in memory for one page view, whether a visitor watched the key video (`watchedFraction`, default 0.5; `ended` always counts) and read each key section (visible dwell, default 1.5 s), and derives which fallback to show: a recap block once the video is scrolled past unwatched (latched, so it never jumps away), and a sticky short-version card once something key was skipped (optionally gated on a section being reached; hidden once the recap is read or the card dismissed). Pure reducer (`createEngagementState` / `reduceEngagement` / `deriveFallbacks`) plus a DOM binder (`attachFunnelFallbacks`) for a `<video>` element or an iframe player fed through the controller. No cookie, no storage, nothing sent: works the same with cookies rejected; analytics stays the consumer's, from `onTransition`.
+- Tag hook (server side): `encodeSkipSummary` / `parseSkipSummary` (keeps only ids the page config declares), `fallbackTagsFor` and `fireFallbackTags`. **Disabled by default**: nothing fires unless `tagHook.enabled === true`; tags must start with the brand slug; the sending function is injected (this file never imports the mail module, so it stays browser-safe); refuses without an email and an explicit lawful basis; per-submission idempotency key. No new external import.
+
 ## [2026-12-07b] — Two rule gates: un-awaited lead-store calls and squeezed mobile flex rows
 
 ### Added
