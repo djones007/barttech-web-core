@@ -170,7 +170,9 @@ for (const file of walk(ROOT)) {
       const assign = new RegExp(
         `(?:const|let|var)\\s+${expr}\\s*(?::[^=]+)?=[^;]*?(?:renderSafeHtml(?:NoDom)?|jsonLd)\\s*\\(`
       );
-      if (assign.test(src)) return;
+      // Test the comment-blanked source: a commented-out `const html = renderSafeHtml(...)`
+      // example must not satisfy the gate (fix-engine 20151079, 2026-12-08).
+      if (assign.test(lines.join("\n"))) return;
     }
 
     const reason = annotatedReason(rawLines, i);
