@@ -121,6 +121,11 @@
       ],
       "why": "Owns the transactional send transport AND the provider's per-address suppression switch (the delivery gate, never an audience). clearSelfRequestedSoftFailSuppression() is the ONE implementation of 'a person just asked for mail, so a soft-fail suppression on that exact address is cleared first' — soft-fail only, hard/complaint/unsubscribe never touched, fail-closed on its audit+throttle store. Before it existed a soft-fail suppression from a months-old deferral silently swallowed sign-in codes and purchase receipts, with the provider accepting the API call and dropping the mail. Also owns the BUYER'S-OWN-ADDRESS check for a success page (checkBuyerDeliverability: soft = nothing, hard bounce = warn, complaint = one-click opt-in; bounded to 1.5s, fails soft) and clearComplaintSuppressionOnConsent(), the ONE way a COMPLAINT suppression is ever removed: only on the buyer's own explicit click (the flag is a literal-true parameter), audited with the order, throttled, never a hard bounce, and never paired with a marketing tag or list write (a tag write can start a sequence that sends email). classifySuppression() is the single place that decides soft/hard/complaint/unsubscribe."
     },
+    "emailGate": {
+      "owner": "@/web-core/emailGate",
+      "resources": [],
+      "why": "one pre-storage address gate (syntax, typo suggestion, MX check, Reoon via ./reoon). It owns no external system itself: the Reoon call is already guarded by the reoon module, and DNS has nothing to resource-match."
+    },
     "graph": {
       "owner": "@/web-core/graph",
       "resources": [

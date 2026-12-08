@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-12-08b] — emailGate: one pre-storage address gate for public lead forms
+
+### Added
+- `emailGate.ts` (+ `emailGate.test.ts`, registered in `shared-modules.json`): `verifyEmailGate()`, `suggestDomain()`, `rejectionMessage()`. Rejects before a lead is stored, only on a positive finding: bad syntax, a domain with no MX record, or a Reoon status of invalid, disposable or spamtrap (via `./reoon`, so the shared credit cap and fail-open rule still apply). Typo domains get a "did you mean" suggestion. Every failure path (no key, timeout, resolver down) passes. Catch-all, unknown, unsafe and role accounts pass. Acceptance tests outnumber rejection tests on purpose. Moved from a consumer-local copy so every site gets one rule; consumers adopt by re-exporting this module after bumping their pin. No new package dependency (Node `dns` only).
+
 ## [2026-12-08] — funnelFallbacks: deliver skipped information another way
 
 ### Added
