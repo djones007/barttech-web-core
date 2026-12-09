@@ -50,7 +50,14 @@ export interface CronPauseOptions {
   /** The job's heartbeat name — exactly what the route passes to writeCronHeartbeat. */
   jobName: string;
   /** Where this job's heartbeat lives. Defaults to the control project. */
-  heartbeat?: { url: string; key: string; table?: string; historyTable?: string | null };
+  heartbeat?: {
+    url?: string;
+    key?: string;
+    table?: string;
+    historyTable?: string | null;
+    /** Least-privilege write: Command Centre `POST /api/cron-control/heartbeat` (see cronHeartbeat.ts). Replaces url/key. */
+    endpoint?: { url: string; token: string };
+  };
   /** Abort the switch read after this long (ms). Default 5000. */
   timeoutMs?: number;
 }
@@ -79,7 +86,8 @@ export async function checkCronPause(opts: CronPauseOptions): Promise<CronPauseD
   if (controlEndpoint) {
     if (!controlEndpoint.url || !controlEndpoint.token) return runAnyway("control endpoint url/token not configured");
     if (!isSafeOutboundUrl(controlEndpoint.url)) return runAnyway("control endpoint failed host safety check");
-    if (!opts.heartbeat?.url || !opts.heartbeat?.key) return runAnyway("heartbeat target required with controlEndpoint");
+    const hbt = opts.heartbeat;
+    if (!(hbt?.endpoint?.url && hbt.endpoint.token) && !(hbt?.url && hbt.key)) return runAnyway("heartbeat target required with controlEndpoint");
   } else {
     if (!controlUrl || !controlKey) return runAnyway("control url/key not configured");
     if (!isSafeOutboundUrl(controlUrl)) return runAnyway("control url failed host safety check");
@@ -130,10 +138,11 @@ export async function checkCronPause(opts: CronPauseOptions): Promise<CronPauseD
   }
 
   // Endpoint mode validated `heartbeat` above, so the fallback is the legacy path only.
-  const hb = opts.heartbeat ?? { url: controlUrl, key: controlKey };
+  const hb: NonNullable<CronPauseOptions["heartbeat"]> = opts.heartbeat ?? { url: controlUrl, key: controlKey };
   await writeCronHeartbeat({
     url: hb.url,
     key: hb.key,
+    endpoint: hb.endpoint,
     table: hb.table,
     historyTable: hb.historyTable,
     jobName,

@@ -49,10 +49,21 @@ export function noteCronCaveat(jobName: string, caveat: string): void {
 }
 
 export interface HeartbeatOptions {
-  /** REST endpoint of the project holding the table, e.g. https://<ref>.supabase.co */
-  url: string;
-  /** Service-role key. Never a publishable/anon key — this table is not client-writable. */
-  key: string;
+  /** REST endpoint of the project holding the table, e.g. https://<ref>.supabase.co. Not needed with `endpoint`. */
+  url?: string;
+  /** Service-role key. Never a publishable/anon key — this table is not client-writable. Not needed with `endpoint`. */
+  key?: string;
+  /**
+   * LEAST-PRIVILEGE WRITE (use this for a table in a database the app should not hold the
+   * master key to). Posts the run to a token-authed Command Centre route,
+   * `POST {url}/api/cron-control/heartbeat`, which records it into BartMail's `cron_runs` +
+   * `cron_heartbeats` exactly as this function does itself. `url` is the Command Centre
+   * origin (https), `token` its CRON_HEARTBEAT_TOKEN. The calling app then holds a token that
+   * can record a heartbeat, not a key to BartMail's database. When set, `url`, `key`, `table`
+   * and `historyTable` are ignored (the route owns the tables). Caveats, the never-throws
+   * contract and the returned boolean behave the same. Estate issue 6f56b912.
+   */
+  endpoint?: { url: string; token: string };
   /** Unique job identifier. Must match what the watcher expects, exactly. */
   jobName: string;
   /**
@@ -111,8 +122,8 @@ export interface HeartbeatOptions {
  */
 export async function writeCronHeartbeat(opts: HeartbeatOptions): Promise<boolean> {
   const {
-    url,
-    key,
+    url = "",
+    key = "",
     jobName,
     table = "cron_heartbeats",
     startedAt,
@@ -125,6 +136,10 @@ export async function writeCronHeartbeat(opts: HeartbeatOptions): Promise<boolea
     pendingCaveats.delete(jobName);
     if (status === "ok" || status === "idle") status = "degraded";
     detail = { ...(detail ?? {}), caveats: caveats.join("; ").slice(0, 900) };
+  }
+
+  if (opts.endpoint) {
+    return writeViaEndpoint({ endpoint: opts.endpoint, jobName, status, detail, startedAt });
   }
 
   // A missing URL or key is a configuration mistake, not a runtime error. Say
@@ -273,5 +288,56 @@ async function writeRunHistory(args: {
   } catch (err) {
     console.warn(`[cron-history] ${jobName}: ${err instanceof Error ? err.message : String(err)}`);
     return false;
+  }
+}
+
+/**
+ * Endpoint mode: one POST to Command Centre, which writes the history row and the heartbeat.
+ * NEVER THROWS. Returns whether the heartbeat landed (the route answers 502 if it did not;
+ * a failed history row alone still answers 200). Aborts after 8s so a slow Command Centre
+ * cannot hold a scheduled route open. Redirects are refused so the token cannot be forwarded.
+ */
+async function writeViaEndpoint(args: {
+  endpoint: { url: string; token: string };
+  jobName: string;
+  status: HeartbeatStatus;
+  detail?: Record<string, unknown>;
+  startedAt?: number | string;
+}): Promise<boolean> {
+  const { endpoint, jobName, status, detail, startedAt } = args;
+  if (!endpoint.url || !endpoint.token) {
+    console.error(`[cron-heartbeat] ${jobName}: endpoint url/token not configured — heartbeat NOT written, this job is unmonitored`);
+    return false;
+  }
+  if (!isSafeOutboundUrl(endpoint.url)) {
+    console.error(`[cron-heartbeat] ${jobName}: endpoint url failed host safety check — heartbeat NOT written, this job is unmonitored`);
+    return false;
+  }
+  let startedIso: string | undefined;
+  if (startedAt !== undefined) {
+    const ms = typeof startedAt === "number" ? startedAt : Date.parse(startedAt);
+    if (Number.isFinite(ms)) startedIso = new Date(ms).toISOString();
+  }
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 8000);
+  try {
+    const res = await fetch(`${endpoint.url.replace(/\/$/, "")}/api/cron-control/heartbeat`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${endpoint.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ job_name: jobName, status, detail: detail ?? null, started_at: startedIso }),
+      signal: ac.signal,
+      redirect: "error",
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      console.error(`[cron-heartbeat] ${jobName}: endpoint HTTP ${res.status} — ${body.slice(0, 200)}`);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.error(`[cron-heartbeat] ${jobName}: ${err instanceof Error ? err.message : String(err)}`);
+    return false;
+  } finally {
+    clearTimeout(timer);
   }
 }

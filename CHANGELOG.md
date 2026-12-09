@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-12-09d] — cronHeartbeat: least-privilege write via `endpoint` (estate issue 6f56b912)
+
+### Added
+- `writeCronHeartbeat` accepts `endpoint: { url, token }`: the run is posted to Command Centre `POST /api/cron-control/heartbeat` (CRON_HEARTBEAT_TOKEN), which writes BartMail `cron_runs` + `cron_heartbeats`. The app then holds a low-value token instead of BartMail's service-role key. Caveats still fold into status/detail before posting, it never throws, 8s timeout, redirects refused. `cronPause` takes `heartbeat.endpoint` too, so a paused run heartbeats the same way.
+
+### Changed
+- `HeartbeatOptions.url`/`key` and `CronPauseOptions.heartbeat.url`/`key` are now optional in the types (required at runtime unless `endpoint` is set; a missing target still logs and returns false). Default behaviour for existing consumers is unchanged. Tests in `cronHeartbeat.test.ts`.
+
 ## [2026-12-09c] — Security: Aikido weekly sweep 2026-W50 lockfile refresh
 
 ### Fixed
