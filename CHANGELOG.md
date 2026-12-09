@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-12-09c] — Security: Aikido weekly sweep 2026-W50 lockfile refresh
+
+### Fixed
+- Transitive dependencies refreshed in the lockfile only (no direct dependency or code change), from the Aikido + Socket weekly sweep: `brace-expansion` GHSA-6jwq-xf8q-xcwh (high, unbounded expansion DoS); `domutils` GHSA-67qx-9g9r-35qr (high, getFeed memory exhaustion; getFeed is not called in our code); `dom-serializer` GHSA-q2fm-67v7-6h8w (medium).
+- Changes: `brace-expansion` 5.0.12 → 5.1.4; `dom-serializer` 3.1.1 → 3.2.0; `domutils` 4.0.2 → 4.1.2; `entities` new → 9.0.0.
+- `npm audit` after the change: 0 high, 0 critical. Fix Engine 433c7497 (brace-expansion), de3a745e (domutils).
+
 ## [2026-12-09b] — cronPause: least-privilege read via `controlEndpoint` (estate issue aa96c91e)
 
 ### Added
