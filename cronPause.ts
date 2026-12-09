@@ -21,7 +21,11 @@
 // staleness check still sees the job firing on schedule.
 //
 // Deliberately generic, like cronHeartbeat.ts: URLs and keys come from the
-// calling app's own env. SERVER-SIDE ONLY — it uses a service-role key.
+// calling app's own env. SERVER-SIDE ONLY. Two ways to read the switch:
+//   controlEndpoint (preferred) — a token-authed Command Centre route; the app holds
+//     a token that can read one pause mode and nothing else.
+//   controlUrl + controlKey (legacy) — the service-role RPC; the app must hold
+//     BartMail's master key. Estate issue aa96c91e moved apps off this.
 // ---------------------------------------------------------------------------
 
 import { isSafeOutboundUrl } from "./security";
@@ -30,10 +34,19 @@ import { writeCronHeartbeat, noteCronCaveat } from "./cronHeartbeat";
 export type CronControlMode = "on" | "paused" | "auto_when_ads_live";
 
 export interface CronPauseOptions {
-  /** Project holding `cron_controls` + the `cron_control_check` RPC. */
-  controlUrl: string;
-  /** Service-role key for that project. */
-  controlKey: string;
+  /** Project holding `cron_controls` + the `cron_control_check` RPC. Not needed with `controlEndpoint`. */
+  controlUrl?: string;
+  /** Service-role key for that project. Not needed with `controlEndpoint`. A route that holds this holds the whole BartMail database. */
+  controlKey?: string;
+  /**
+   * LEAST-PRIVILEGE READ (use this). A token-authed route that returns one job's
+   * switch row and nothing else: Command Centre `GET /api/cron-control/check`.
+   * `url` is the Command Centre origin (https), `token` its CRON_CONTROL_READ_TOKEN.
+   * The calling app then holds a token that can read a pause mode, not a key to
+   * BartMail's database. When set, `controlUrl`/`controlKey` are ignored and
+   * `heartbeat` is REQUIRED (there is no control project to default it to).
+   */
+  controlEndpoint?: { url: string; token: string };
   /** The job's heartbeat name — exactly what the route passes to writeCronHeartbeat. */
   jobName: string;
   /** Where this job's heartbeat lives. Defaults to the control project. */
@@ -54,7 +67,7 @@ const MODES: CronControlMode[] = ["on", "paused", "auto_when_ads_live"];
 
 /** Decide. Never throws. Writes the `paused` heartbeat when it says paused. */
 export async function checkCronPause(opts: CronPauseOptions): Promise<CronPauseDecision> {
-  const { controlUrl, controlKey, jobName, timeoutMs = 5000 } = opts;
+  const { controlUrl = "", controlKey = "", controlEndpoint, jobName, timeoutMs = 5000 } = opts;
   const startedAt = Date.now();
   const runAnyway = (why: string): CronPauseDecision => {
     const caveat = `pause switch unreadable (${why}); ran anyway`;
@@ -63,23 +76,39 @@ export async function checkCronPause(opts: CronPauseOptions): Promise<CronPauseD
     return { paused: false, mode: "unknown", reason: "switch unreadable — running (fail-open)", caveat };
   };
 
-  if (!controlUrl || !controlKey) return runAnyway("control url/key not configured");
-  if (!isSafeOutboundUrl(controlUrl)) return runAnyway("control url failed host safety check");
+  if (controlEndpoint) {
+    if (!controlEndpoint.url || !controlEndpoint.token) return runAnyway("control endpoint url/token not configured");
+    if (!isSafeOutboundUrl(controlEndpoint.url)) return runAnyway("control endpoint failed host safety check");
+    if (!opts.heartbeat?.url || !opts.heartbeat?.key) return runAnyway("heartbeat target required with controlEndpoint");
+  } else {
+    if (!controlUrl || !controlKey) return runAnyway("control url/key not configured");
+    if (!isSafeOutboundUrl(controlUrl)) return runAnyway("control url failed host safety check");
+  }
 
   let row: { mode?: string } | undefined;
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), timeoutMs);
   try {
-    const res = await fetch(`${controlUrl.replace(/\/$/, "")}/rest/v1/rpc/cron_control_check`, {
-      method: "POST",
-      headers: {
-        apikey: controlKey,
-        Authorization: `Bearer ${controlKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ p_job: jobName }),
-      signal: ac.signal,
-    });
+    const res = controlEndpoint
+      ? await fetch(
+          `${controlEndpoint.url.replace(/\/$/, "")}/api/cron-control/check?job=${encodeURIComponent(jobName)}`,
+          {
+            method: "GET",
+            headers: { Authorization: `Bearer ${controlEndpoint.token}` },
+            signal: ac.signal,
+            redirect: "error",
+          },
+        )
+      : await fetch(`${controlUrl.replace(/\/$/, "")}/rest/v1/rpc/cron_control_check`, {
+          method: "POST",
+          headers: {
+            apikey: controlKey,
+            Authorization: `Bearer ${controlKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ p_job: jobName }),
+          signal: ac.signal,
+        });
     if (!res.ok) return runAnyway(`HTTP ${res.status}`);
     const rows: unknown = await res.json();
     if (!Array.isArray(rows)) return runAnyway("non-list response");
@@ -100,6 +129,7 @@ export async function checkCronPause(opts: CronPauseOptions): Promise<CronPauseD
     return { paused: false, mode, reason: "auto mode — running (fail-open)", caveat };
   }
 
+  // Endpoint mode validated `heartbeat` above, so the fallback is the legacy path only.
   const hb = opts.heartbeat ?? { url: controlUrl, key: controlKey };
   await writeCronHeartbeat({
     url: hb.url,

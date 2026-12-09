@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-12-09b] — cronPause: least-privilege read via `controlEndpoint` (estate issue aa96c91e)
+
+### Added
+- `CronPauseOptions.controlEndpoint: { url, token }`. Reads the pause switch through Command Centre's `GET /api/cron-control/check` with a read-only token instead of calling BartMail's service-role RPC, so the calling app no longer needs `BARTMAIL_SUPABASE_SERVICE_ROLE_KEY`. Same fail-open behaviour and caveats as before; `heartbeat` is required in this mode (there is no control project to default to). `redirect: "error"` on the fetch so a hijacked redirect cannot carry the token elsewhere. Four tests added.
+
+### Changed
+- `controlUrl` / `controlKey` are now optional in the type (the legacy path still requires both at runtime and fails open without them). No behaviour change for existing consumers.
+
 ## [2026-12-09] — minimatch bump (GHSA-3924-r96c-gp9w)
 
 ### Fixed

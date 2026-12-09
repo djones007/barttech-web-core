@@ -91,3 +91,75 @@ test("a caveat is consumed once — the following run is clean again", async () 
     assert.deepEqual(hbs, ["degraded", "ok"]);
   } finally { m.restore(); }
 });
+
+// ---- controlEndpoint mode (least privilege, estate issue aa96c91e) ----------
+
+type EpCall = { url: string; auth: string | null; method: string; body: unknown };
+
+function mockEndpoint(reply: () => Response | Promise<Response>): { calls: EpCall[]; restore: () => void } {
+  const calls: EpCall[] = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    const headers = (init?.headers ?? {}) as Record<string, string>;
+    calls.push({ url, auth: headers.Authorization ?? null, method: init?.method ?? "GET", body: init?.body ? JSON.parse(String(init.body)) : null });
+    if (url.includes("/api/cron-control/check")) return reply();
+    return new Response(null, { status: 201 });
+  }) as typeof fetch;
+  return { calls, restore: () => { globalThis.fetch = real; } };
+}
+
+const ep = {
+  controlEndpoint: { url: "https://cc.example.com/", token: "tok" },
+  heartbeat: { url: "https://own.supabase.co", key: "own-key" },
+  jobName: "job-ep",
+};
+
+test("endpoint mode: GET with the token only, no service-role key anywhere, job URL-encoded", async () => {
+  const m = mockEndpoint(() => json([]));
+  try {
+    const d = await checkCronPause({ ...ep, jobName: "job ep" });
+    assert.equal(d.paused, false);
+    assert.equal(d.mode, "on");
+    assert.equal(m.calls.length, 1);
+    assert.equal(m.calls[0].method, "GET");
+    assert.equal(m.calls[0].url, "https://cc.example.com/api/cron-control/check?job=job%20ep");
+    assert.equal(m.calls[0].auth, "Bearer tok");
+  } finally { m.restore(); }
+});
+
+test("endpoint mode: paused heartbeats into the caller's OWN project, not the control side", async () => {
+  const m = mockEndpoint(() => json([{ mode: "paused", ads_platform: null }]));
+  try {
+    const r = await cronPauseResponse(ep);
+    assert.ok(r);
+    assert.equal(r.status, 200);
+    const hb = m.calls.find((c) => c.url.startsWith("https://own.supabase.co") && c.url.includes("cron_heartbeats"));
+    assert.equal((hb?.body as { last_status: string }).last_status, "paused");
+    assert.ok(!m.calls.some((c) => c.url.startsWith("https://cc.example.com") && c.url.includes("heartbeat")));
+  } finally { m.restore(); }
+});
+
+test("endpoint mode fails OPEN: 401, 503, bad body, network error", async () => {
+  for (const reply of [() => json({ error: "no" }, 401), () => json({}, 503), () => json({ not: "a list" }), () => { throw new Error("down"); }]) {
+    const m = mockEndpoint(reply);
+    try {
+      const d = await checkCronPause(ep);
+      assert.equal(d.paused, false);
+      assert.ok(d.caveat);
+    } finally { m.restore(); }
+  }
+});
+
+test("endpoint mode fails OPEN with no token, an unsafe host, or no heartbeat target", async () => {
+  for (const o of [
+    { ...ep, controlEndpoint: { url: "https://cc.example.com", token: "" } },
+    { ...ep, controlEndpoint: { url: "http://cc.example.com", token: "t" } },
+    { ...ep, controlEndpoint: { url: "https://localhost", token: "t" } },
+    { ...ep, heartbeat: undefined },
+  ]) {
+    const d = await checkCronPause(o);
+    assert.equal(d.paused, false);
+    assert.ok(d.caveat);
+  }
+});
