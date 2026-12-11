@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-12-11] — `vercel-ignore.sh`: optional BUILD_PREVIEW_STRICT stops first-push preview builds
+
+### Added
+- New optional project env var `BUILD_PREVIEW_STRICT=1`, used with `BUILD_PREVIEW_TAG`. A preview now builds only when the head commit contains the marker, including the first push to a branch, so agent and fix branches nobody opens for review no longer build. Production never reads it; unset = no change for every consumer. Test in `vercelIgnore.test.ts`. Why: branches nobody opens for review no longer spend a preview build.
+
 ## [2026-12-09d] — cronHeartbeat: least-privilege write via `endpoint` (estate issue 6f56b912)
 
 ### Added
