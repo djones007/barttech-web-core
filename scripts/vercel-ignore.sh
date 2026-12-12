@@ -46,12 +46,15 @@
 #                     marker; every later push to that branch skips. Cuts repeat fix-up builds on one PR.
 #                     Production never reads it. It needs VERCEL_ENV=preview, so if Vercel does not supply
 #                     that variable the rule does nothing and the build runs (fails toward building).
+#   BUILD_PREVIEW_STRICT  set to 1 together with BUILD_PREVIEW_TAG: the FIRST push to a branch no longer builds a
+#                     preview either, only a head commit containing the marker does. Branches nobody opens for review
+#                     (agent and fix branches) then never build; tools/pr-preview.js open adds the tagged commit.
 
 verdict() {
   case "${VERCEL_GIT_COMMIT_REF:-}" in dependabot/*) return 0 ;; esac
   if [ -n "${BUILD_ONLY_REF:-}" ] && [ "${VERCEL_GIT_COMMIT_REF:-}" != "$BUILD_ONLY_REF" ]; then return 0; fi
 
-  if [ -n "${BUILD_PREVIEW_TAG:-}" ] && [ "${VERCEL_ENV:-}" = "preview" ] && [ -n "${VERCEL_GIT_PREVIOUS_SHA:-}" ]; then
+  if [ -n "${BUILD_PREVIEW_TAG:-}" ] && [ "${VERCEL_ENV:-}" = "preview" ] && { [ -n "${VERCEL_GIT_PREVIOUS_SHA:-}" ] || [ "${BUILD_PREVIEW_STRICT:-}" = "1" ]; }; then
     case "${VERCEL_GIT_COMMIT_MESSAGE:-}" in *"$BUILD_PREVIEW_TAG"*) ;; *) echo "vercel-ignore: preview without $BUILD_PREVIEW_TAG after first push: skip"; return 0 ;; esac
   fi
 
