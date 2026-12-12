@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-12-12b] bartmailPurchase and bartmailVerify now send the signed-timestamp pair (BM-M2, step 1 of 3)
+
+### Changed
+- `bartmailPurchase` and `bartmailVerify` now send `x-signed-timestamp` and `x-signed-signature` (from `signRequestBody`, the same helper `bartmailEvent` and `bartmailTrigger` use) in addition to the legacy `x-bartmail-signature`, so the legacy header can later be refused without breaking callers. Purchases sign the raw body; verify signs `email\ntag` with the email trimmed and lowercased. No secret, no signed headers, as before. Legacy is kept: nothing changes for a receiver that only reads it. Tests in `bartmail.test.ts` check both senders and verify the pair with `verifySignedRequest`. Next steps: consumers bump web-core, then BartMail stops accepting legacy on these two routes.
+
 ## [2026-12-12] Add shared clientIp/networkKey helper and writeAuditLogResult
 
 ### Fixed
