@@ -22,6 +22,7 @@
 //             target_id, metadata jsonb, ip, user_agent)
 // ---------------------------------------------------------------------------
 import { createClient } from "@supabase/supabase-js";
+import { clientIp } from "./clientIp";
 
 /**
  * Stable action slugs. The VALUE is what lands in the database, so treat these
@@ -104,6 +105,38 @@ export interface AuditEntry {
  * ```
  */
 export async function writeAuditLog(entry: AuditEntry): Promise<void> {
+  await writeAuditLogResult(entry);
+}
+
+/** Outcome of {@link writeAuditLogResult}. `reason` is a short, log-safe message. */
+export type AuditWriteResult =
+  | { ok: true }
+  | { ok: false; reason: "not_configured" | "write_failed"; message: string };
+
+/**
+ * Minimal shape of the client used for the insert — a Supabase client
+ * satisfies it. Only for tests or an app that already holds a client.
+ */
+export interface AuditLogClient {
+  from(table: string): {
+    insert(row: Record<string, unknown>): PromiseLike<{ error: { message: string } | null }>;
+  };
+}
+
+/**
+ * Same write as {@link writeAuditLog}, but tells you whether the row landed.
+ *
+ * Use this where the audit row is a precondition rather than a side note — a
+ * route that must refuse (fail closed) when it cannot record who acted, or a
+ * job that must surface an audit outage instead of logging and carrying on.
+ * Like `writeAuditLog` it **never throws** and **must be awaited**; the caller
+ * decides what a `{ ok: false }` means. A missing env var is reported as
+ * `not_configured`, not silently treated as success.
+ */
+export async function writeAuditLogResult(
+  entry: AuditEntry,
+  opts: { client?: AuditLogClient } = {},
+): Promise<AuditWriteResult> {
   // Read env at call time, not module scope — a serverless cold start may
   // populate env after this module is first evaluated.
   const url = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
@@ -111,17 +144,16 @@ export async function writeAuditLog(entry: AuditEntry): Promise<void> {
   // for a secret. Anon-key writes to an append-only table would fail anyway.
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 
-  if (!url || !serviceRoleKey) {
+  if (!opts.client && (!url || !serviceRoleKey)) {
     console.warn("[audit] SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set — audit log skipped");
-    return;
+    return { ok: false, reason: "not_configured", message: "SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set" };
   }
 
   try {
     // Built lazily, per call: a module-scope client would capture stale env and
     // open a connection in every route that merely imports this file.
-    const supabase = createClient(url, serviceRoleKey, {
-      auth: { persistSession: false },
-    });
+    const supabase: AuditLogClient =
+      opts.client ?? (createClient(url, serviceRoleKey, { auth: { persistSession: false } }) as unknown as AuditLogClient);
 
     const { error } = await supabase.from("audit_log").insert({
       action: entry.action,
@@ -134,24 +166,30 @@ export async function writeAuditLog(entry: AuditEntry): Promise<void> {
       user_agent: entry.user_agent ?? null,
     });
 
-    if (error) console.error("[audit] write failed:", error.message);
+    if (error) {
+      console.error("[audit] write failed:", error.message);
+      return { ok: false, reason: "write_failed", message: error.message };
+    }
+    return { ok: true };
   } catch (err) {
-    console.error("[audit] write failed:", err instanceof Error ? err.message : String(err));
+    const message = err instanceof Error ? err.message : String(err);
+    console.error("[audit] write failed:", message);
+    return { ok: false, reason: "write_failed", message };
   }
 }
 
 /**
  * Pull the caller's IP and user-agent off a request, so routes don't each
- * reimplement the header dance. `x-forwarded-for` is a comma-separated chain —
- * the FIRST entry is the client (the rest are proxies). Spread the result
- * straight into an {@link AuditEntry}.
+ * reimplement the header dance. The IP comes from the shared {@link clientIp}
+ * (trusted headers only, validated and canonicalised — a header holding
+ * garbage is dropped rather than written, which an `inet` column would reject
+ * anyway). Spread the result straight into an {@link AuditEntry}.
  *
  * Typed against the web-standard `Request` (a Next.js `NextRequest` is one), so
  * web-core stays framework-agnostic.
  */
 export function requestAuditContext(req: Request): { ip?: string; user_agent?: string } {
-  const forwarded = req.headers.get("x-forwarded-for");
-  const ip = forwarded ? forwarded.split(",")[0]?.trim() : req.headers.get("x-real-ip") ?? undefined;
+  const ip = clientIp(req.headers);
   const userAgent = req.headers.get("user-agent") ?? undefined;
 
   return {

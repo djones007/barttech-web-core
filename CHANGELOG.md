@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-12-12] Add shared clientIp/networkKey helper and writeAuditLogResult
+
+### Fixed
+- Added a shared clientIp/networkKey helper (IPv4-mapped IPv6 handled in every spelling, IPv6 grouped by /64) and writeAuditLogResult, an audit write that returns whether the row landed; requestAuditContext now uses the shared IP helper. (Fix Engine c219593d)
+
 ## [2026-12-11] — `vercel-ignore.sh`: optional BUILD_PREVIEW_STRICT stops first-push preview builds
 
 ### Added
