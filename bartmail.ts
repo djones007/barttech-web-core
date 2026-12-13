@@ -696,11 +696,18 @@ export async function bartmailPurchase(
     // into the graph. See the header note — do not hoist this to a top-level
     // import. Only reached when a signing secret is configured.
     let sig: string | undefined;
+    let signed: Record<string, string> = {};
     if (secret) {
       const { createHmac } = await import("node:crypto");
       sig = `sha256=${createHmac("sha256", secret).update(bodyStr).digest("hex")}`;
+      // Signed-timestamp pair (./signedRequest) alongside the legacy body-only
+      // header (BM-M2): the legacy one is replayable forever, the pair is not.
+      // Legacy stays until BartMail stops accepting it. Signed once for all
+      // retry attempts; the backoff is seconds, the window is minutes.
+      const { signRequestBody } = await import("./signedRequest");
+      signed = { ...signRequestBody({ rawBody: bodyStr, secret }) };
     }
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    const headers: Record<string, string> = { "Content-Type": "application/json", ...signed };
     if (sig) headers["x-bartmail-signature"] = sig;
     const url = `${await resolveBartmailUrl()}/api/purchases`;
     const delays = options.retryDelaysMs ?? PURCHASE_CONTACT_RETRY_DELAYS_MS;
@@ -1187,6 +1194,10 @@ export async function bartmailVerify(email: string, tag: string): Promise<boolea
       const signedPayload = `${normalizedEmail}\n${tag}`;
       headers["x-bartmail-signature"] =
         `sha256=${createHmac("sha256", secret).update(signedPayload).digest("hex")}`;
+      // Signed-timestamp pair over the same payload, alongside the legacy
+      // header (BM-M2). The receiver prefers the pair when present.
+      const { signRequestBody } = await import("./signedRequest");
+      Object.assign(headers, signRequestBody({ rawBody: signedPayload, secret }));
     }
     const res = await fetch(
       `${await resolveBartmailUrl()}/api/contacts/verify?email=${encodeURIComponent(normalizedEmail)}&tag=${encodeURIComponent(tag)}`,
