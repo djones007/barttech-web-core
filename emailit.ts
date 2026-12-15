@@ -39,6 +39,20 @@
 const DEFAULT_ENDPOINT = "https://api.emailit.com/v2/emails";
 const DEFAULT_MAX_ATTEMPTS = 4;
 
+/**
+ * One file attached to a message. Emailit takes either `content` (Base64) or a public `url` it fetches at send time, never both.
+ * Limits are Emailit's, not enforced here (40 MB per message; 25 MB for a fetched URL); callers cap their own sizes. Only the Base64
+ * form is typed: it keeps the bytes under the caller's control and does not depend on a public URL staying up.
+ */
+export interface EmailitAttachment {
+  /** Including an extension Emailit allows (png, jpg, pdf, txt, ...). */
+  filename: string;
+  /** The file, Base64-encoded. */
+  content: string;
+  /** MIME type, required with `content`. */
+  content_type: string;
+}
+
 export interface EmailitSendMessage {
   from: string;
   to: string | string[];
@@ -82,6 +96,11 @@ export interface EmailitSendMessage {
    * for correct header names/values (e.g. wrapping a message id in `<...>`).
    */
   headers?: Record<string, string>;
+  /**
+   * Files to attach. Absent or empty sends exactly the request a message without this field always sent: the key is omitted from the
+   * body when there are none, so existing callers are unchanged.
+   */
+  attachments?: EmailitAttachment[];
 }
 
 export interface EmailitSendOptions {
@@ -249,8 +268,11 @@ export async function sendEmailitEmail(
   // than left to each caller because "optional and usually forgotten" is
   // exactly how the estate ended up sending HTML-only mail for its entire life
   // (found 2026-07-31 — every BartMail send, every brand).
-  const payload: EmailitSendMessage =
+  const withText: EmailitSendMessage =
     msg.text && msg.text.trim() ? msg : { ...msg, text: htmlToText(msg.html) };
+  // An empty attachments array is dropped, so a caller that always passes one still sends the unchanged request.
+  const { attachments, ...rest } = withText;
+  const payload: EmailitSendMessage = attachments && attachments.length > 0 ? withText : rest;
 
   let last: EmailitSendResult = { ok: false, attempts: 0 };
 

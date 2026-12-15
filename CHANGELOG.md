@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-12-15] — emailit: attachments on a message
+
+### Added
+- `EmailitSendMessage.attachments` (`EmailitAttachment`: `filename`, Base64 `content`, `content_type`). `sendEmailitEmail` forwards them to Emailit unchanged.
+
+### Changed
+- An absent or empty `attachments` array is dropped from the request, so every existing caller sends the identical body it always did. Tests in `emailitAttachments.test.ts`.
+
 ## [2026-12-09d] — cronHeartbeat: least-privilege write via `endpoint` (estate issue 6f56b912)
 
 ### Added
