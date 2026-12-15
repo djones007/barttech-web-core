@@ -16,6 +16,13 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ### Added
 - New optional project env var `BUILD_PREVIEW_STRICT=1`, used with `BUILD_PREVIEW_TAG`. A preview now builds only when the head commit contains the marker, including the first push to a branch, so agent and fix branches nobody opens for review no longer build. Production never reads it; unset = no change for every consumer. Test in `vercelIgnore.test.ts`. Why: branches nobody opens for review no longer spend a preview build.
+## [2026-12-15] — emailit: attachments on a message
+
+### Added
+- `EmailitSendMessage.attachments` (`EmailitAttachment`: `filename`, Base64 `content`, `content_type`). `sendEmailitEmail` forwards them to Emailit unchanged.
+
+### Changed
+- An absent or empty `attachments` array is dropped from the request, so every existing caller sends the identical body it always did. Tests in `emailitAttachments.test.ts`.
 
 ## [2026-12-09d] — cronHeartbeat: least-privilege write via `endpoint` (estate issue 6f56b912)
 
