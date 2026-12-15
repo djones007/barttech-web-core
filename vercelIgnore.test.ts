@@ -334,3 +334,16 @@ test("BUILD_PREVIEW_TAG: first preview push builds, later untagged pushes skip, 
     assert.equal(verdict(d, { BUILD_PREVIEW_TAG: "[preview]", VERCEL_GIT_PREVIOUS_SHA: deployed, VERCEL_GIT_COMMIT_MESSAGE: "fix it" }), 1, "no VERCEL_ENV: fails toward building");
     assert.equal(verdict(d, { VERCEL_ENV: "preview", VERCEL_GIT_PREVIOUS_SHA: deployed, VERCEL_GIT_COMMIT_MESSAGE: "fix it" }), 1, "variable unset: no change");
   }));
+
+test("BUILD_PREVIEW_STRICT: the first preview push skips too unless tagged; production and unset are unchanged", () =>
+  withRepo((d) => {
+    commit(d, "a.txt");
+    const deployed = commit(d, "src/x.ts");
+    commit(d, "src/y.ts");
+    const strict = { BUILD_PREVIEW_TAG: "[preview]", BUILD_PREVIEW_STRICT: "1", VERCEL_ENV: "preview" };
+    assert.equal(verdict(d, { ...strict, VERCEL_GIT_COMMIT_MESSAGE: "fix it" }), 0, "first push untagged skips");
+    assert.equal(verdict(d, { ...strict, VERCEL_GIT_COMMIT_MESSAGE: "open for review [preview]" }), 1, "first push tagged builds");
+    assert.equal(verdict(d, { ...strict, VERCEL_GIT_PREVIOUS_SHA: deployed, VERCEL_GIT_COMMIT_MESSAGE: "fix it" }), 0, "later untagged skips");
+    assert.equal(verdict(d, { ...strict, VERCEL_ENV: "production", VERCEL_GIT_COMMIT_MESSAGE: "fix it" }), 1, "production never skips on the tag");
+    assert.equal(verdict(d, { BUILD_PREVIEW_TAG: "[preview]", VERCEL_ENV: "preview", VERCEL_GIT_COMMIT_MESSAGE: "fix it" }), 1, "strict unset: first push still builds");
+  }));

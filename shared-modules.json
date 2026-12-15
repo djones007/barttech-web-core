@@ -444,6 +444,11 @@
       "resources": [],
       "why": "Reads one service-role RPC (`cron_control_check`) and writes the paused heartbeat THROUGH cronHeartbeat, which owns that write. No resource rule on purpose: the Command Centre's /agents admin screen legitimately reads and upserts `cron_controls` (the only writer), so a match on the table would fire on correct code. The Node twin for launchd/Paperclip agents is Barttech OS tools/cron-control.js — same table, same modes, same fail-open rule; change both together."
     },
+    "clientIp": {
+      "owner": "@/web-core/clientIp",
+      "resources": [],
+      "why": "pure functions over request headers and IP strings: the trusted client IP (x-real-ip, then the first x-forwarded-for hop, validated and canonicalised) and the network key a rate limit or fraud check counts against (IPv4 as itself, IPv4-mapped IPv6 in any spelling collapsed to IPv4, other IPv6 grouped to its /64). Owns no external system, so there is nothing to resource-match; reading x-forwarded-for is legitimate in many places and a match on it would fire on correct code. Promoted 2026-12-12 from four disagreeing local copies, one of which missed the hex form of IPv4-mapped addresses. Enforced by its committed tests (clientIp.test.ts)."
+    },
     "siteLock": {
       "owner": "@/web-core/siteLock",
       "resources": [],

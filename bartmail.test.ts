@@ -11,10 +11,13 @@ import {
   getBartmailSuppressionReasons,
   bartmailMarkRefunded,
   bartmailPurchase,
+  bartmailVerify,
   buildBartmailTriggerBody,
   readBartmailTriggerReply,
   bartmailTrigger,
 } from "./bartmail";
+import { verifySignedRequest } from "./signedRequest";
+import { createHmac } from "node:crypto";
 
 // ---------------------------------------------------------------------------
 // bartmail.ts as a whole imports @supabase/supabase-js and every exported
@@ -492,4 +495,109 @@ test("bartmail.ts never deletes or writes contact_suppressions", () => {
   for (const m of src.matchAll(/from\(\s*["']contact_suppressions["']\s*\)([\s\S]{0,200})/g)) {
     assert.equal(/\.(delete|insert|update|upsert)\s*\(/.test(m[1]), false, "contact_suppressions is read-only here");
   }
+});
+
+// ---------------------------------------------------------------------------
+// BM-M2: purchases and verify send the signed-timestamp pair AND the legacy
+// header. The receiver's algorithm is verifySignedRequest (the same function
+// BartMail's classifyInboundRequest calls), over the exact raw body / payload.
+// ---------------------------------------------------------------------------
+async function captureFetch<T>(env: Record<string, string | undefined>, reply: unknown, run: () => Promise<T>) {
+  const prevFetch = globalThis.fetch;
+  const prevEnv: Record<string, string | undefined> = {};
+  for (const k of Object.keys(env)) {
+    prevEnv[k] = process.env[k];
+    if (env[k] === undefined) delete process.env[k];
+    else process.env[k] = env[k];
+  }
+  let seen: { url: string; headers: Record<string, string>; body?: string } | null = null;
+  globalThis.fetch = (async (url: unknown, init?: { headers?: Record<string, string>; body?: string }) => {
+    seen = { url: String(url), headers: init?.headers ?? {}, body: init?.body };
+    return new Response(JSON.stringify(reply), { status: 200 });
+  }) as typeof fetch;
+  try {
+    const result = await run();
+    return { result, seen: seen as unknown as { url: string; headers: Record<string, string>; body?: string } };
+  } finally {
+    globalThis.fetch = prevFetch;
+    for (const k of Object.keys(prevEnv)) {
+      if (prevEnv[k] === undefined) delete process.env[k];
+      else process.env[k] = prevEnv[k];
+    }
+  }
+}
+
+test("bartmailPurchase: sends the signed pair plus the legacy header, and the pair verifies", async () => {
+  const { result, seen } = await captureFetch({ BARTMAIL_PURCHASES_SECRET: "test-secret" }, { ok: true }, () =>
+    bartmailPurchase(PURCHASE, FAST)
+  );
+  assert.equal(result.ok, true);
+  assert.match(seen.headers["x-bartmail-signature"], /^sha256=[0-9a-f]{64}$/);
+  assert.equal(
+    seen.headers["x-bartmail-signature"],
+    `sha256=${createHmac("sha256", "test-secret").update(seen.body as string).digest("hex")}`
+  );
+  assert.match(seen.headers["x-signed-signature"], /^v1=[0-9a-f]{64}$/);
+  assert.match(seen.headers["x-signed-timestamp"], /^\d+$/);
+  const ok = verifySignedRequest({
+    rawBody: seen.body as string,
+    secret: "test-secret",
+    timestamp: seen.headers["x-signed-timestamp"],
+    signature: seen.headers["x-signed-signature"],
+  });
+  assert.deepEqual(ok, { ok: true });
+  const wrong = verifySignedRequest({
+    rawBody: seen.body as string,
+    secret: "other-secret",
+    timestamp: seen.headers["x-signed-timestamp"],
+    signature: seen.headers["x-signed-signature"],
+  });
+  assert.equal(wrong.ok, false);
+});
+
+test("bartmailPurchase: no secret sends neither signature header", async () => {
+  const { seen } = await captureFetch({ BARTMAIL_PURCHASES_SECRET: undefined }, { ok: true }, () =>
+    bartmailPurchase(PURCHASE, FAST)
+  );
+  assert.equal(seen.headers["x-bartmail-signature"], undefined);
+  assert.equal(seen.headers["x-signed-signature"], undefined);
+  assert.equal(seen.headers["x-signed-timestamp"], undefined);
+});
+
+test("bartmailVerify: sends the signed pair plus the legacy header over 'email\\ntag' with the email normalised", async () => {
+  const { result, seen } = await captureFetch({ CONTACTS_VERIFY_SECRET: "verify-secret" }, { verified: true }, () =>
+    bartmailVerify("  Person@Example.COM ", "paid")
+  );
+  assert.equal(result, true);
+  const payload = "person@example.com\npaid";
+  assert.equal(
+    seen.headers["x-bartmail-signature"],
+    `sha256=${createHmac("sha256", "verify-secret").update(payload).digest("hex")}`
+  );
+  assert.deepEqual(
+    verifySignedRequest({
+      rawBody: payload,
+      secret: "verify-secret",
+      timestamp: seen.headers["x-signed-timestamp"],
+      signature: seen.headers["x-signed-signature"],
+    }),
+    { ok: true }
+  );
+  // A different tag must not verify under the same signature.
+  assert.equal(
+    verifySignedRequest({
+      rawBody: "person@example.com\nother",
+      secret: "verify-secret",
+      timestamp: seen.headers["x-signed-timestamp"],
+      signature: seen.headers["x-signed-signature"],
+    }).ok,
+    false
+  );
+});
+
+test("bartmailVerify: no secret sends no signature headers", async () => {
+  const { seen } = await captureFetch({ CONTACTS_VERIFY_SECRET: undefined }, { verified: false }, () =>
+    bartmailVerify("a@b.co", "paid")
+  );
+  assert.deepEqual(seen.headers, {});
 });
