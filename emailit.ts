@@ -178,9 +178,10 @@ function backoffMs(attempt: number, retryAfterSec: number | undefined): number {
 export function htmlToText(html: string): string {
   return html
     .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, "")
-    // Hidden preheader span/div (the canonical wrapper's real preview-text
-    // carrier — send.ts injects no separate preview_text, so this element is
-    // required in every template). Its style always carries display:none PLUS
+    // Hidden preheader span/div — the email's preview-text carrier, whether it
+    // is written into the template or injected by the caller's send path from a
+    // separate preview-text field (this module does not care which). Its style
+    // always carries display:none PLUS
     // max-height:0 and overflow:hidden together — the recognised email-client
     // preheader idiom, distinct from an ordinary display:none element that
     // might legitimately have no max-height rule. Stripped so the plain-text

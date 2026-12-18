@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-12-18] emailit: drop stale 'send.ts injects no preview_text' comment
+
+### Fixed
+- emailit: htmlToText comment no longer claims send paths never inject preview text; comment only, no behaviour change. (Fix Engine a30a7e62)
+
 ## [2026-12-12b] bartmailPurchase and bartmailVerify now send the signed-timestamp pair (BM-M2, step 1 of 3)
 
 ### Changed
