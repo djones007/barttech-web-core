@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-12-22b] supportKb: marker on the first line of text
+
+### Fixed
+- `publicKbBody()` also removes `[public-help]` when it sits in front of the first sentence rather than on its own line. (Fix Engine e58476b7)
+
 ## [2026-12-22] supportKb: public readers apply the body markers
 
 ### Changed
