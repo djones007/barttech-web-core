@@ -21,3 +21,8 @@ test("an ordinary article is unchanged, including the word internal inside a sen
   const body = "Where is my order?\n\nOur internal [internal] mention mid-line stays.";
   assert.equal(publicKbBody({ slug: "where-is-my-order", body }), body);
 });
+
+test("a [public-help] marker on the same line as the text is removed too", () => {
+  assert.equal(publicKbBody({ slug: "game-language", body: "[public-help] English only." }), "English only.");
+  assert.equal(publicKbBody({ slug: "x", body: "[public-help]" }), null);
+});

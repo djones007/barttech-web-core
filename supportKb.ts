@@ -34,7 +34,7 @@ const LIST_LIMIT = 200;
 // What a customer may read. One row feeds two readers: the AI drafter (all of it) and these
 // public pages. `published` only says the row is live for BOTH, so it is not enough on its own.
 // Body markers, shared with the support admin:
-//   [public-help]  first line, a flag for another reader; never shown
+//   [public-help]  opens the article, a flag for another reader; never shown
 //   [internal]     this line and everything after it is for the AI only
 // plus the `internal-` slug prefix, which marks a whole article as AI-only.
 // ---------------------------------------------------------------------------
@@ -47,10 +47,10 @@ export function publicKbBody(row: { slug: string; body: string | null | undefine
   if (row.slug.trim().toLowerCase().startsWith(INTERNAL_SLUG_PREFIX)) return null;
   const lines = (row.body ?? "").replace(/\r\n?/g, "\n").split("\n");
   const cut = lines.findIndex((l) => l.trim().toLowerCase().startsWith(INTERNAL_MARKER));
-  const kept = (cut === -1 ? lines : lines.slice(0, cut)).filter(
-    (l) => l.trim().toLowerCase() !== PUBLIC_MARKER
-  );
-  return kept.join("\n").trim() || null;
+  const text = (cut === -1 ? lines : lines.slice(0, cut)).join("\n").trim();
+  // The marker opens the article, on its own line or in front of the first sentence.
+  const shown = text.toLowerCase().startsWith(PUBLIC_MARKER) ? text.slice(PUBLIC_MARKER.length) : text;
+  return shown.trim() || null;
 }
 
 /** Rows a visitor may see, without the body they were judged on. */
