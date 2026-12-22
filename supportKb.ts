@@ -30,6 +30,36 @@ export interface KbArticle extends KbArticleSummary {
 
 const LIST_LIMIT = 200;
 
+// ---------------------------------------------------------------------------
+// What a customer may read. One row feeds two readers: the AI drafter (all of it) and these
+// public pages. `published` only says the row is live for BOTH, so it is not enough on its own.
+// Body markers, shared with the support admin:
+//   [public-help]  first line, a flag for another reader; never shown
+//   [internal]     this line and everything after it is for the AI only
+// plus the `internal-` slug prefix, which marks a whole article as AI-only.
+// ---------------------------------------------------------------------------
+const INTERNAL_SLUG_PREFIX = "internal-";
+const PUBLIC_MARKER = "[public-help]";
+const INTERNAL_MARKER = "[internal]";
+
+/** The customer-facing text of an article, or null when none of it is for customers. */
+export function publicKbBody(row: { slug: string; body: string | null | undefined }): string | null {
+  if (row.slug.trim().toLowerCase().startsWith(INTERNAL_SLUG_PREFIX)) return null;
+  const lines = (row.body ?? "").replace(/\r\n?/g, "\n").split("\n");
+  const cut = lines.findIndex((l) => l.trim().toLowerCase().startsWith(INTERNAL_MARKER));
+  const kept = (cut === -1 ? lines : lines.slice(0, cut)).filter(
+    (l) => l.trim().toLowerCase() !== PUBLIC_MARKER
+  );
+  return kept.join("\n").trim() || null;
+}
+
+/** Rows a visitor may see, without the body they were judged on. */
+function publicSummaries(rows: (KbArticleSummary & { body: string | null })[]): KbArticleSummary[] {
+  return rows
+    .filter((r) => publicKbBody(r) !== null)
+    .map(({ id, slug, title, updated_at }) => ({ id, slug, title, updated_at }));
+}
+
 /**
  * Published articles for a brand, plus the global ones (`brand_id IS NULL`).
  *
@@ -41,7 +71,7 @@ export async function listPublishedArticles(brandId: string): Promise<KbArticleS
   const supabase = getBartmailSupabase();
   const { data, error } = await supabase
     .from("support_kb_articles")
-    .select("id, slug, title, updated_at")
+    .select("id, slug, title, body, updated_at")
     .eq("published", true)
     .or(`brand_id.eq.${brandId},brand_id.is.null`)
     .order("title", { ascending: true })
@@ -50,7 +80,7 @@ export async function listPublishedArticles(brandId: string): Promise<KbArticleS
     console.error("[supportKb] listPublishedArticles failed:", error.message);
     return [];
   }
-  return (data ?? []) as KbArticleSummary[];
+  return publicSummaries(data ?? []);
 }
 
 /** A single published article. Returns null for unknown or unpublished slugs. */
@@ -74,7 +104,10 @@ export async function getPublishedArticle(
     console.error("[supportKb] getPublishedArticle failed:", error.message);
     return null;
   }
-  return (data as KbArticle | null) ?? null;
+  const row = data as KbArticle | null;
+  if (!row) return null;
+  const body = publicKbBody(row);
+  return body === null ? null : { ...row, body };
 }
 
 /**
@@ -101,13 +134,14 @@ export async function searchPublishedArticles(
   const supabase = getBartmailSupabase();
   const { data, error } = await supabase
     .from("support_kb_articles")
-    .select("id, slug, title, updated_at")
+    .select("id, slug, title, body, updated_at")
     .eq("published", true)
     .or(`brand_id.eq.${brandId},brand_id.is.null`)
     .textSearch("search_vector", query, { type: "websearch", config: "english" })
     .limit(20);
 
-  const results = (data ?? []) as KbArticleSummary[];
+  // Counted after filtering: a search only an AI-only article answers is a miss for the visitor.
+  const results = publicSummaries(data ?? []);
   if (error) console.error("[supportKb] searchPublishedArticles failed:", error.message);
 
   // Awaited, never voided — an un-awaited insert dies with the response and the

@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-12-22] supportKb: public readers apply the body markers
+
+### Changed
+- `listPublishedArticles`, `getPublishedArticle` and `searchPublishedArticles` now pass rows through a new `publicKbBody()`, which applies the `[public-help]` / `[internal]` body markers and the `internal-` slug prefix. Search counts only articles a visitor can open. (Fix Engine e58476b7)
+
 ## [2026-12-18] emailit: drop stale 'send.ts injects no preview_text' comment
 
 ### Fixed
