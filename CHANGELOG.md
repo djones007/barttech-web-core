@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-12-23b] Security: sanitize-html 2.19.0
+
+### Fixed
+- sanitize-html to 2.19.0 (GHSA-2pw5-vc84-pwrf, GHSA-4m5f-qw5x-r9c8, GHSA-6378-xpwf-68gg, GHSA-8mgp-5mfc-m69w).
+
 ## [2026-12-23] Security: sanitize-html 2.18.2, semver 7.8.6
 
 ### Fixed
