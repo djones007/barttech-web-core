@@ -101,6 +101,9 @@ function run() {
 }
 
 function selfTest() {
+  // Hermetic: CI's own event must not leak in. On a dependabot/ or fx/ PR it marked every fixture exempt and failed the self-test.
+  delete process.env.GITHUB_EVENT_PATH;
+  delete process.env.GITHUB_ACTOR;
   assert.ok(isExemptFile("README.md") && isExemptFile("docs/a.MD") && isExemptFile("sub/package-lock.json") && !isExemptFile("a.ts") && !isExemptFile("package.json"));
   assert.ok(isExemptSource({ actor: "dependabot[bot]" }) && isExemptSource({ headRef: "dependabot/npm_and_yarn/x" }) && isExemptSource({ headRef: "fx/2026-x" }));
   assert.ok(!isExemptSource({ actor: "someone", headRef: "feat/x" }) && isExemptSource({ headRef: "bot/x" }, ["bot/"]) && !isExemptSource({ headRef: "x" }, [""]));
