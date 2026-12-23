@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { publicKbBody } from "./supportKb";
@@ -25,4 +26,11 @@ test("an ordinary article is unchanged, including the word internal inside a sen
 test("a [public-help] marker on the same line as the text is removed too", () => {
   assert.equal(publicKbBody({ slug: "game-language", body: "[public-help] English only." }), "English only.");
   assert.equal(publicKbBody({ slug: "x", body: "[public-help]" }), null);
+});
+
+test("the reader uses the public view, never the table that also holds private notes", () => {
+  const src = readFileSync("supportKb.ts", "utf8");
+  assert.equal(src.match(/\.from\("support_kb_public"\)/g)?.length, 3);
+  assert.ok(!src.includes('.from("support_kb_articles")'));
+  assert.ok(!src.includes("internal_notes"));
 });

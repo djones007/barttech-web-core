@@ -3,11 +3,10 @@ import { getBartmailSupabase } from "./bartmail";
 // ---------------------------------------------------------------------------
 // Public knowledge-base reader for brand sites.
 //
-// The KB lives on the internal CDP's Supabase (`support_kb_articles`), written
-// by an internal support-admin tool. Brand sites only ever READ, and only
-// ever `published` rows — a draft is grounding material for AI-drafted replies
-// as much as it is public content, so an unpublished article must not be
-// reachable by either.
+// The KB lives on the internal CDP's Supabase, written by an internal support-admin tool. These read the
+// view `support_kb_public`: live articles marked public, customer text only. It has no column for the
+// private notes that share the table, so a page cannot serve them by forgetting a filter. Never point
+// this file at the table itself (supportKb.test.ts holds that).
 //
 // SERVER-SIDE ONLY. These use BartMail's service-role key, which bypasses RLS.
 // Call them from a Server Component or a route handler, NEVER from client code
@@ -31,12 +30,8 @@ export interface KbArticle extends KbArticleSummary {
 const LIST_LIMIT = 200;
 
 // ---------------------------------------------------------------------------
-// What a customer may read. One row feeds two readers: the AI drafter (all of it) and these
-// public pages. `published` only says the row is live for BOTH, so it is not enough on its own.
-// Body markers, shared with the support admin:
-//   [public-help]  opens the article, a flag for another reader; never shown
-//   [internal]     this line and everything after it is for the AI only
-// plus the `internal-` slug prefix, which marks a whole article as AI-only.
+// Second lock. The view already returns customer text only; this drops anything that still carries the
+// old in-body markers or the `internal-` slug prefix, should the view ever be changed.
 // ---------------------------------------------------------------------------
 const INTERNAL_SLUG_PREFIX = "internal-";
 const PUBLIC_MARKER = "[public-help]";
@@ -70,9 +65,8 @@ function publicSummaries(rows: (KbArticleSummary & { body: string | null })[]): 
 export async function listPublishedArticles(brandId: string): Promise<KbArticleSummary[]> {
   const supabase = getBartmailSupabase();
   const { data, error } = await supabase
-    .from("support_kb_articles")
+    .from("support_kb_public")
     .select("id, slug, title, body, updated_at")
-    .eq("published", true)
     .or(`brand_id.eq.${brandId},brand_id.is.null`)
     .order("title", { ascending: true })
     .limit(LIST_LIMIT);
@@ -90,9 +84,8 @@ export async function getPublishedArticle(
 ): Promise<KbArticle | null> {
   const supabase = getBartmailSupabase();
   const { data, error } = await supabase
-    .from("support_kb_articles")
+    .from("support_kb_public")
     .select("id, slug, title, body, brand_id, updated_at")
-    .eq("published", true)
     .eq("slug", slug)
     .or(`brand_id.eq.${brandId},brand_id.is.null`)
     // A brand-specific article and a global one can share a slug, and the
@@ -133,9 +126,8 @@ export async function searchPublishedArticles(
 
   const supabase = getBartmailSupabase();
   const { data, error } = await supabase
-    .from("support_kb_articles")
+    .from("support_kb_public")
     .select("id, slug, title, body, updated_at")
-    .eq("published", true)
     .or(`brand_id.eq.${brandId},brand_id.is.null`)
     .textSearch("search_vector", query, { type: "websearch", config: "english" })
     .limit(20);
