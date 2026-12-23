@@ -6,6 +6,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 
 ### Fixed
 - Dev dependencies, lockfile and range floor only: sanitize-html 2.18.2 (GHSA-8g6g-w2rq-xcmc), semver 7.8.6 (GHSA-rfgr-cjwv-66j6).
+- The changelog-entry gate's self-test no longer reads the CI run's own event, which failed it on every dependabot/ and fx/ pull request.
 
 ## [2026-12-22c] supportKb: read the public-only view
 
