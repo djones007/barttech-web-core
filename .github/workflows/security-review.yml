@@ -19,7 +19,6 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-      issues: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -97,14 +96,14 @@ jobs:
             -d @payload.json)
           if [ "$HTTP_CODE" != "200" ]; then
             echo "Anthropic API call failed with HTTP $HTTP_CODE:"
-            cat response.json
+            echo "(response withheld: this log is public)"
             exit 1
           fi
           # A refusal or a max_tokens cut-off is a failed review, never an empty one.
           STOP=$(jq -r '.stop_reason' response.json)
           if [ "$STOP" != "end_turn" ]; then
             echo "Review did not complete (stop_reason: $STOP):"
-            cat response.json
+            echo "(response withheld: this log is public)"
             exit 1
           fi
           # Structured outputs (output_config.format) guarantee the one text block
@@ -113,46 +112,24 @@ jobs:
           jq -e '[.content[] | select(.type == "text")][0].text | fromjson' response.json > review.json 2>/dev/null || true
           if [ ! -s review.json ] || ! jq -e '(.critical | type) == "array" and (.warnings | type) == "array"' review.json > /dev/null 2>&1; then
             echo "No usable structured output in the response (or wrong shape — expected arrays for critical/warnings):"
-            cat response.json
+            echo "(response withheld: this log is public)"
             exit 1
           fi
           CRIT=$(jq '.critical | length' review.json)
           WARN=$(jq '.warnings | length' review.json)
           echo "## Security review: $CRIT critical, $WARN warnings" >> "$GITHUB_STEP_SUMMARY"
-          jq -r '(.critical[] | "- CRITICAL [\(.file)] \(.issue) — \(.impact)"), (.warnings[] | "- warning [\(.file)] \(.issue) — \(.impact)")' review.json >> "$GITHUB_STEP_SUMMARY" || true
+          # Counts only: findings are never written to a public job summary.
 
-      - name: Open issue on critical findings
+      - name: Fail on critical findings (details stay private)
         if: env.SKIP_REVIEW != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          COMMIT_SHA: ${{ github.sha }}
         run: |
+          # This repository is PUBLIC, so its issues, logs and job summaries are too.
+          # Findings are never written here: only the count. A red run is the signal;
+          # the reviewer re-runs the review privately to read and fix them.
           CRIT=$(jq '.critical | length' review.json)
           if [ "$CRIT" -eq 0 ]; then
             echo "No critical findings."
             exit 0
           fi
-          BODY=$(jq -r --arg sha "$COMMIT_SHA" '
-            "Automated weekly security review flagged critical issues (HEAD: \($sha)):\n\n" +
-            ([.critical[] | "### \(.file)\n**Issue:** \(.issue)\n**Impact:** \(.impact)\n"] | join("\n")) +
-            (if (.warnings | length) > 0 then "\n---\nWarnings (informational):\n\n" + ([.warnings[] | "- [\(.file)] \(.issue)"] | join("\n")) else "" end)
-          ' review.json)
-          SHORT_SHA=$(echo "$COMMIT_SHA" | cut -c1-7)
-          TITLE="Weekly security review: $CRIT critical finding(s) as of $SHORT_SHA"
-          # Filing the issue must not depend on repo metadata that may not exist.
-          # On 2026-08-17 barttech-web-core had no 'security' label, so this step
-          # exited 1 and NO issue was filed for 5 critical findings. They survived
-          # only in this run's job summary, which nothing points anyone at, and
-          # the sole remaining signal was a red badge on a scheduled run.
-          #
-          # So: fall back to an unlabelled issue, because the findings reaching
-          # the tracker matters more than their tidiness. Then still fail the job,
-          # so the missing label is fixed rather than quietly tolerated forever.
-          if gh issue create --title "$TITLE" --body "$BODY" --label security; then
-            echo "Issue created for $CRIT critical finding(s)."
-          else
-            echo "::warning::labelled issue create failed - retrying without --label"
-            gh issue create --title "$TITLE" --body "$BODY"
-            echo "::error::Issue was filed WITHOUT the 'security' label - create that label in this repo"
-            exit 1
-          fi
+          echo "::error::$CRIT critical finding(s). Details are not published here; re-run the review privately."
+          exit 1

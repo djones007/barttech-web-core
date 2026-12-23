@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-12-23c] Security review workflow no longer publishes findings
+
+### Changed
+- `.github/workflows/security-review.yml`: the weekly review writes only finding counts to the job summary and fails the run on a critical finding. It no longer opens an issue or prints the model response, because this repository's issues and logs are public.
+
 ## [2026-12-23b] Security: sanitize-html 2.19.0
 
 ### Fixed
