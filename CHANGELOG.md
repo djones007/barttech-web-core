@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-12-22c] supportKb: read the public-only view
+
+### Changed
+- `supportKb.ts` reads the database view `support_kb_public` (public articles, customer text only) instead of the articles table. Needs the view to exist before a site takes this version. (Fix Engine b979aaff)
+
 ## [2026-12-22b] supportKb: marker on the first line of text
 
 ### Fixed
