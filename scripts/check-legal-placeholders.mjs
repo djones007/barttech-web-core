@@ -53,7 +53,7 @@ const strictFlag = args.includes("--strict");
 const listFiles = args.includes("--files");
 const ROOT = resolve(args.find((a) => !a.startsWith("--")) ?? process.cwd());
 
-const RELEASE_BASE = /^(?:main|master|release\/.+|daily\/.+)$/;
+const RELEASE_BASE = /^(?:main|master|release\/.+|daily\/.+|live\/.+)$/;
 const isPr = ["pull_request", "pull_request_target"].includes(process.env.GITHUB_EVENT_NAME ?? "");
 const prToRelease = isPr && RELEASE_BASE.test(process.env.GITHUB_BASE_REF ?? "");
 const STRICT = strictFlag || process.env.VERCEL_ENV === "production" || prToRelease;
