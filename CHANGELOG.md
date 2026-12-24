@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-12-24] check-legal-placeholders reads every page, and fails a pull request into main
+
+### Changed
+- `scripts/check-legal-placeholders.mjs` now reads everything that can render to a visitor, not only /privacy, /terms, /disclaimer and `lib/seller.ts`: pages, layouts, templates, loading, not-found and error files, components and `.md`/`.mdx` under `app/`, `src/app/`, `components/`, `src/components/`, `content/`, `src/content/`, plus `lib/site.ts`. Tests, API routes, admin folders and docs are not read. Cause: a live /cookie-settings page said "TODO(new site)" and "[CONTACT EMAIL]" and no gate looked at it.
+- Patterns now match the live-page probe: TODO/FIXME, bracketed placeholders (adds YOUR, INSERT, NAME, PHONE, EMAIL, DOMAIN, DATE, PRICE, PLACEHOLDER), REPLACE_WITH_ tokens, lorem ipsum, and an unfilled `{{merge tag}}` in markdown copy.
+- Fails (exit 1) on a production build, with `--strict`, and in a GitHub pull request whose base is main, master, `release/*`, `daily/*` or `live/*` (a promotion into a per-game release branch); otherwise warns. A Next app where it read no files now fails strict instead of passing.
+- Ignores comments, non-visible attributes, an input `placeholder`, a bracket used as code, regex literals and lines that test or replace text. New whole-file waiver `// legal-placeholder-ok-file: <why>` for detection code. The existing line waiver and the `*-template` skip are unchanged.
+- Comment blanking no longer treats an apostrophe in text ("don't") as the start of a string.
+
+### Notes for consumers
+- A consumer that bumps to this version may now fail its production build where a page still has template text: run `node src/web-core/scripts/check-legal-placeholders.mjs --strict` first.
+
 ## [2026-12-23c] Security review workflow no longer publishes findings
 
 ### Changed
