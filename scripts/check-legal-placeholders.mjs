@@ -13,7 +13,7 @@
  *
  * WHEN IT FAILS
  *   - `VERCEL_ENV=production` (a Vercel production build), or `--strict` on the command line, or
- *   - a GitHub pull request whose base branch is a release branch (main, master, release/*, daily/*), so
+ *   - a GitHub pull request whose base branch is a release branch (main, master, release/*, daily/*, live/*), so
  *     the author hears in the pull request, not at deploy time.
  *   Anywhere else (local, preview, a PR into a feature branch) it prints the findings as warnings and
  *   exits 0, so work in progress is never blocked but is never silent either.

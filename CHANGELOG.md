@@ -7,7 +7,7 @@ All notable changes to this project are documented here. Format follows [Keep a 
 ### Changed
 - `scripts/check-legal-placeholders.mjs` now reads everything that can render to a visitor, not only /privacy, /terms, /disclaimer and `lib/seller.ts`: pages, layouts, templates, loading, not-found and error files, components and `.md`/`.mdx` under `app/`, `src/app/`, `components/`, `src/components/`, `content/`, `src/content/`, plus `lib/site.ts`. Tests, API routes, admin folders and docs are not read. Cause: a live /cookie-settings page said "TODO(new site)" and "[CONTACT EMAIL]" and no gate looked at it.
 - Patterns now match the live-page probe: TODO/FIXME, bracketed placeholders (adds YOUR, INSERT, NAME, PHONE, EMAIL, DOMAIN, DATE, PRICE, PLACEHOLDER), REPLACE_WITH_ tokens, lorem ipsum, and an unfilled `{{merge tag}}` in markdown copy.
-- Fails (exit 1) on a production build, with `--strict`, and in a GitHub pull request whose base is main, master, `release/*` or `daily/*`; otherwise warns. A Next app where it read no files now fails strict instead of passing.
+- Fails (exit 1) on a production build, with `--strict`, and in a GitHub pull request whose base is main, master, `release/*`, `daily/*` or `live/*` (a promotion into a per-game release branch); otherwise warns. A Next app where it read no files now fails strict instead of passing.
 - Ignores comments, non-visible attributes, an input `placeholder`, a bracket used as code, regex literals and lines that test or replace text. New whole-file waiver `// legal-placeholder-ok-file: <why>` for detection code. The existing line waiver and the `*-template` skip are unchanged.
 - Comment blanking no longer treats an apostrophe in text ("don't") as the start of a string.
 

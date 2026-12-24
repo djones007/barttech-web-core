@@ -401,7 +401,7 @@ a CI step that fetches the raw file.
   the same patterns a live-page probe uses on rendered HTML. Comments are blanked; hidden attributes (`className`, `data-*`, `placeholder`...), a bracket
   used as code (`MAP[BRAND]`), regex literals and text-testing lines are ignored. FAILS when
   `VERCEL_ENV=production`, with `--strict`, or in a GitHub pull request whose base is `main`, `master`,
-  `release/*` or `daily/*` (read from `GITHUB_EVENT_NAME`/`GITHUB_BASE_REF`, so a repo's existing CI
+  `release/*`, `daily/*` or `live/*` (read from `GITHUB_EVENT_NAME`/`GITHUB_BASE_REF`, so a repo's existing CI
   step needs no flag); elsewhere `::warning::` and exit 0. A Next app where it read zero files fails
   strict. Waivers: `// legal-placeholder-ok: <why>` on or above the line (`<!-- -->` in markdown) and
   `// legal-placeholder-ok-file: <why>` in the first 40 lines for detection code. Self-skips (announced)

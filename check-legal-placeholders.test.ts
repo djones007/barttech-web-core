@@ -144,6 +144,7 @@ test("a pull request into main fails, into a feature branch only warns, and a pu
   assert.match(pr("main").out, /pull request into main/);
   assert.equal(pr("release/2026-12").status, 1);
   assert.equal(pr("daily/2026-12-24").status, 1);
+  assert.equal(pr("live/some-game").status, 1);
   assert.equal(pr("feat/x").status, 0);
   assert.equal(runAgainst(files, { GITHUB_EVENT_NAME: "push" }).status, 0);
 });
