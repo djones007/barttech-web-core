@@ -5,8 +5,8 @@
  * WHY THIS EXISTS
  * The shared scaffold ships deliberate placeholders ("TODO: who we are", "[BRAND]", "[CONTACT EMAIL]").
  * A site launched from it went live with its legal pages still in place, and the first version of this
- * gate read only /privacy, /terms and /disclaimer. On 24 Dec 2026 the live /cookie-settings page on a
- * games site told customers "TODO(new site): name the tools this brand actually runs" and "contact us at
+ * gate read only /privacy, /terms and /disclaimer. On 24 Dec 2026 a live /cookie-settings page told
+ * customers "TODO(new site): name the tools this brand actually runs" and "contact us at
  * [CONTACT EMAIL]". The gate never read that page, and most live sites did not run it at all. A page that
  * looks finished but promises nothing is worse than no page. The file name stays (consumers already run
  * it in `prebuild`), so a consumer gets the wider gate by taking the new web-core version.
@@ -26,7 +26,7 @@
  *   NOT read: tests and stories, API routes, admin-only pages (an `admin` or `(admin)` folder), the
  *   web-core mount itself, node_modules, build output, docs (README, CLAUDE, CHANGELOG).
  *
- * WHAT IT LOOKS FOR (same patterns as the live-page probe in agents/site-probe/template-text.js)
+ * WHAT IT LOOKS FOR (the same patterns a live-page probe uses on rendered HTML)
  *   a TODO or FIXME note, an unfilled [BRAND] / [CONTACT EMAIL] / [COMPANY ...] / [ADDRESS ...] /
  *   [YOUR NAME] / [INSERT ...] bracket, REPLACE_WITH_<TOKEN>, lorem ipsum, and an unfilled {{merge_tag}} in .md/.mdx copy (in .tsx a {{tag}} is a token the code fills in; the live probe reads the rendered page).
  *   (`[object Object]` is a runtime fault, not source text, so only the live probe looks for it.)

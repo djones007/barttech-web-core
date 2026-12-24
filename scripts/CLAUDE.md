@@ -398,16 +398,15 @@ a CI step that fetches the raw file.
   `content/`, `src/content/`, plus `lib/seller.ts` and `lib/site.ts`. Not read: tests/stories, `api`
   and `admin`/`(admin)` folders, the web-core mount, docs. Looks for `TODO`/`FIXME`, `[BRAND]` /
   `[CONTACT EMAIL]`-style brackets, `REPLACE_WITH_*`, lorem ipsum, and (markdown only) `{{merge_tag}}`:
-  the same patterns as the live-page probe in `agents/site-probe/template-text.js` in the private root
-  repo. Comments are blanked; hidden attributes (`className`, `data-*`, `placeholder`...), a bracket
+  the same patterns a live-page probe uses on rendered HTML. Comments are blanked; hidden attributes (`className`, `data-*`, `placeholder`...), a bracket
   used as code (`MAP[BRAND]`), regex literals and text-testing lines are ignored. FAILS when
   `VERCEL_ENV=production`, with `--strict`, or in a GitHub pull request whose base is `main`, `master`,
   `release/*` or `daily/*` (read from `GITHUB_EVENT_NAME`/`GITHUB_BASE_REF`, so a repo's existing CI
   step needs no flag); elsewhere `::warning::` and exit 0. A Next app where it read zero files fails
   strict. Waivers: `// legal-placeholder-ok: <why>` on or above the line (`<!-- -->` in markdown) and
   `// legal-placeholder-ok-file: <why>` in the first 40 lines for detection code. Self-skips (announced)
-  for a `*-template` package. Needs no git. Opt-in per repo by `prebuild`, but the private root repo's
-  `tools/check-site-gate-wiring.js` (wrap gate 2o14) fails any live site repo that does not run it.
+  for a `*-template` package. Needs no git. Opt-in per repo by `prebuild`; the private tooling that
+  owns the repo list checks that every live site repo runs it.
   `--files` lists what was read. Tested in `check-legal-placeholders.test.ts`.
 
 - `check-icon-rgba.mjs` — **app-router icon files must be RGBA.** Next.js rejects
