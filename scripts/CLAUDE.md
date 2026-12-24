@@ -391,20 +391,24 @@ a CI step that fetches the raw file.
   outside migrations. Tested in `check-migration-grants.test.ts`. Plain Node,
   no dependencies.
 
-- `check-legal-placeholders.mjs` — **a production build must not ship placeholder
-  legal pages.** Scans the `/privacy`, `/terms` and `/disclaimer` page files (any
-  route group, `app/` or `src/app/`) and a `lib/seller.ts` seller-identity module
-  for `TODO`, `[BRAND]`/`[CONTACT EMAIL]`-style brackets and `REPLACE_WITH_*`,
-  with comments blanked first. FAILS only when `VERCEL_ENV=production` or with
-  `--strict`; anywhere else it prints `::warning::` findings and exits 0, so work
-  in progress is visible but never blocked. The deliberate complement to
-  `check-scaffold-metadata.mjs`, which skips legal body copy because it runs in
-  every environment. Self-skips (announced) for a `*-template` package. Waiver:
-  `// legal-placeholder-ok: <why>`. Needs no git (runs as a `prebuild` step,
-  where `vercel --prod` uploads without `.git`). Opt-in: a consumer wires it
-  into its own `prebuild`; it is NOT fetched by any CI job, so adding it here
-  changes nothing for a repo that has not chosen it. Tested in
-  `check-legal-placeholders.test.ts`.
+- `check-legal-placeholders.mjs` — **a production build must not ship template text on any page a
+  visitor can read** (widened 2026-12-24; the file name stays so consumers get the wider gate by taking
+  the new version). Reads every page, layout, template, loading, not-found, error and default file,
+  every component and `.md`/`.mdx` under `app/`, `src/app/`, `components/`, `src/components/`,
+  `content/`, `src/content/`, plus `lib/seller.ts` and `lib/site.ts`. Not read: tests/stories, `api`
+  and `admin`/`(admin)` folders, the web-core mount, docs. Looks for `TODO`/`FIXME`, `[BRAND]` /
+  `[CONTACT EMAIL]`-style brackets, `REPLACE_WITH_*`, lorem ipsum, and (markdown only) `{{merge_tag}}`:
+  the same patterns as the live-page probe in `agents/site-probe/template-text.js` in the private root
+  repo. Comments are blanked; hidden attributes (`className`, `data-*`, `placeholder`...), a bracket
+  used as code (`MAP[BRAND]`), regex literals and text-testing lines are ignored. FAILS when
+  `VERCEL_ENV=production`, with `--strict`, or in a GitHub pull request whose base is `main`, `master`,
+  `release/*` or `daily/*` (read from `GITHUB_EVENT_NAME`/`GITHUB_BASE_REF`, so a repo's existing CI
+  step needs no flag); elsewhere `::warning::` and exit 0. A Next app where it read zero files fails
+  strict. Waivers: `// legal-placeholder-ok: <why>` on or above the line (`<!-- -->` in markdown) and
+  `// legal-placeholder-ok-file: <why>` in the first 40 lines for detection code. Self-skips (announced)
+  for a `*-template` package. Needs no git. Opt-in per repo by `prebuild`, but the private root repo's
+  `tools/check-site-gate-wiring.js` (wrap gate 2o14) fails any live site repo that does not run it.
+  `--files` lists what was read. Tested in `check-legal-placeholders.test.ts`.
 
 - `check-icon-rgba.mjs` — **app-router icon files must be RGBA.** Next.js rejects
   a non-RGBA `icon.png`/`apple-icon.png` at build time, and on Vercel a failed
