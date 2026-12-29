@@ -59,6 +59,7 @@
 /** Structural subset of a Sentry stack frame. */
 export interface NoiseStackFrame {
   filename?: string;
+  function?: string;
 }
 
 /** Structural subset of a Sentry exception entry. */
@@ -214,6 +215,24 @@ function isBrowserExtensionNoise(value: string): boolean {
 }
 
 /**
+ * Cookie-banner blockers built on DuckDuckGo's `autoconsent` library inject a script that finds a
+ * consent banner and answers it for the visitor. On a banner it does not recognise it can throw from
+ * its own classes, e.g. "Not Implemented" from `AutoConsentHeuristicCMP.optIn`.
+ *
+ * Matched on the function that THREW (Sentry lists the throwing frame last), never on the message and
+ * never on an AutoConsent frame elsewhere in the stack: the blocker clicks our own banner buttons, so
+ * a real bug in a consumer's consent handler has AutoConsent as its caller and must still report.
+ */
+const AUTOCONSENT_FUNCTION = /^(?:async |new )*AutoConsent\w*(?:\.|$)/;
+
+function isAutoConsentThrow(exceptions: NoiseException[]): boolean {
+  return exceptions.some((e) => {
+    const frames = e.stacktrace?.frames ?? [];
+    return AUTOCONSENT_FUNCTION.test(frames[frames.length - 1]?.function ?? "");
+  });
+}
+
+/**
  * Next.js signals a redirect by THROWING, and that control-flow exception
  * reaches `beforeSend` looking exactly like an error. `@sentry/nextjs`'s client
  * wrapper filters it automatically; consumers that init `@sentry/react`
@@ -289,6 +308,7 @@ export function isNoiseEvent(event: NoiseEvent | undefined, hint?: NoiseEventHin
 
   if (exceptions.some((e) => isServerActionProbe(event, e.value ?? ""))) return true;
 
+  if (isAutoConsentThrow(exceptions)) return true;
   if (isGoogleAppInjectedScript(event, frames)) return true;
   if (isMetaIosInAppInjectedScript(event, frames)) return true;
 

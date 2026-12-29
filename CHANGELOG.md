@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-12-29] sentryNoise: errors thrown by cookie-banner blockers
+
+### Fixed
+- `sentryNoise.ts` drops an error thrown inside a cookie-banner blocker's own injected code (`AutoConsent*`, seen live as "Not Implemented"). Matched on the function that threw, so a consumer's consent handler that fails after a blocker clicks it still reports.
+
 ## [2026-12-24] check-legal-placeholders reads every page, and fails a pull request into main
 
 ### Changed

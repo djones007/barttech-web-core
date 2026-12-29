@@ -226,3 +226,33 @@ test("the invariant with no Next-Action header still reports", () => {
 test("a different error with a made-up Next-Action still reports", () => {
   assert.equal(isNoiseEvent(rscEvent("cachefn", "TypeError: boom")), false);
 });
+
+// Sentry lists frames oldest first, so the last one is where the error was thrown.
+const stackEvent = (value: string, frames: { filename?: string; function?: string }[]): NoiseEvent => ({
+  exception: { values: [{ value, stacktrace: { frames } }] },
+});
+
+test("drops an error thrown by a cookie-banner blocker's own code", () => {
+  const event = stackEvent("Not Implemented", [
+    { filename: "<anonymous>", function: "eval" },
+    { filename: "<anonymous>", function: "AutoConsent.handlePopup" },
+    { filename: "<anonymous>", function: "AutoConsent.doOptIn" },
+    { filename: "<anonymous>", function: "AutoConsentHeuristicCMP.optIn" },
+  ]);
+  assert.equal(isNoiseEvent(event), true);
+});
+
+test("our own consent handler failing when a blocker clicked it still reports", () => {
+  const event = stackEvent("Cannot read properties of null", [
+    { filename: "<anonymous>", function: "AutoConsent.doOptIn" },
+    { filename: "https://example.test/_next/static/chunks/app.js", function: "onAccept" },
+  ]);
+  assert.equal(isNoiseEvent(event), false);
+});
+
+test("the same message, or a similar name, from application code still reports", () => {
+  const file = "https://example.test/_next/static/chunks/app.js";
+  assert.equal(isNoiseEvent(stackEvent("Not Implemented", [{ filename: file, function: "saveOrder" }])), false);
+  assert.equal(isNoiseEvent(stackEvent("Not Implemented", [{ filename: file, function: "setAutoConsent" }])), false);
+  assert.equal(isNoiseEvent(stackEvent("Not Implemented", [])), false);
+});
