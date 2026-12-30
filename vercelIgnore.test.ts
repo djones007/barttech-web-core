@@ -335,6 +335,38 @@ test("BUILD_PREVIEW_TAG: first preview push builds, later untagged pushes skip, 
     assert.equal(verdict(d, { VERCEL_ENV: "preview", VERCEL_GIT_PREVIOUS_SHA: deployed, VERCEL_GIT_COMMIT_MESSAGE: "fix it" }), 1, "variable unset: no change");
   }));
 
+test("BUILD_PREVIEW_TAG: an empty tagged commit builds when the shallow clone cannot fetch the last deployed commit", () =>
+  withRepo((origin) => {
+    const work = mkdtempSync(join(tmpdir(), "vercel-ignore-tagged-"));
+    try {
+      const deployed = commit(origin, "a.txt");
+      commit(origin, "src/x.ts");
+      commit(origin, "src/y.ts");
+      assert.equal(sh(origin, 'git commit -q --allow-empty -m "open for review [preview]"').status, 0);
+      rmSync(work, { recursive: true, force: true });
+      assert.equal(sh(tmpdir(), `git clone -q --depth=2 file://${origin} ${work}`).status, 0);
+      sh(work, "git remote remove origin");
+      assert.notEqual(sh(work, `git cat-file -e ${deployed}^{commit}`).status, 0, "precondition: not in the shallow clone");
+      assert.equal(sh(work, "git diff --quiet HEAD^ HEAD").status, 0, "precondition: the tip commit is empty");
+      const env = { BUILD_PREVIEW_TAG: "[preview]", VERCEL_ENV: "preview", VERCEL_GIT_PREVIOUS_SHA: deployed };
+      const tagged = { ...env, VERCEL_GIT_COMMIT_MESSAGE: "open for review [preview]" };
+      assert.equal(verdict(work, tagged), 1, "tagged builds");
+      assert.equal(verdict(work, { ...tagged, BUILD_PREVIEW_STRICT: "1" }), 1, "tagged builds under strict");
+      assert.equal(verdict(work, { ...env, VERCEL_GIT_COMMIT_MESSAGE: "fix it" }), 0, "untagged still skips");
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  }));
+
+test("BUILD_PREVIEW_TAG: a tagged markdown-only push still skips when the last deployed commit is available", () =>
+  withRepo((d) => {
+    commit(d, "a.txt");
+    const deployed = commit(d, "src/x.ts");
+    commit(d, "CHANGELOG.md");
+    const env = { BUILD_PREVIEW_TAG: "[preview]", VERCEL_ENV: "preview", VERCEL_GIT_COMMIT_MESSAGE: "docs [preview]" };
+    assert.equal(verdict(d, { ...env, VERCEL_GIT_PREVIOUS_SHA: deployed }), 0);
+  }));
+
 test("BUILD_PREVIEW_STRICT: the first preview push skips too unless tagged; production and unset are unchanged", () =>
   withRepo((d) => {
     commit(d, "a.txt");

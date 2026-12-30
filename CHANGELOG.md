@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-12-30] vercel-ignore: build tagged previews when last deploy is unfetchable
+
+### Fixed
+- A preview requested with the [preview] marker now builds even when Vercel's shallow clone cannot fetch the last deployed commit; before, an empty marker commit was skipped. (Fix Engine 1c870caa)
+
 ## [2026-12-29] sentryNoise: errors thrown by cookie-banner blockers
 
 ### Fixed

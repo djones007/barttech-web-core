@@ -54,8 +54,9 @@ verdict() {
   case "${VERCEL_GIT_COMMIT_REF:-}" in dependabot/*) return 0 ;; esac
   if [ -n "${BUILD_ONLY_REF:-}" ] && [ "${VERCEL_GIT_COMMIT_REF:-}" != "$BUILD_ONLY_REF" ]; then return 0; fi
 
+  tagged=""
   if [ -n "${BUILD_PREVIEW_TAG:-}" ] && [ "${VERCEL_ENV:-}" = "preview" ] && { [ -n "${VERCEL_GIT_PREVIOUS_SHA:-}" ] || [ "${BUILD_PREVIEW_STRICT:-}" = "1" ]; }; then
-    case "${VERCEL_GIT_COMMIT_MESSAGE:-}" in *"$BUILD_PREVIEW_TAG"*) ;; *) echo "vercel-ignore: preview without $BUILD_PREVIEW_TAG after first push: skip"; return 0 ;; esac
+    case "${VERCEL_GIT_COMMIT_MESSAGE:-}" in *"$BUILD_PREVIEW_TAG"*) tagged=1 ;; *) echo "vercel-ignore: preview without $BUILD_PREVIEW_TAG after first push: skip"; return 0 ;; esac
   fi
 
   head=$(git rev-parse -q --verify HEAD 2>/dev/null) || return 1
@@ -81,6 +82,9 @@ verdict() {
   fi
 
   if [ -z "$base" ]; then
+    # A tagged preview was asked for by name, and its commit is usually EMPTY: HEAD^..HEAD would
+    # show nothing and skip the source commits pushed before it. Without the real base, build.
+    if [ -n "$tagged" ]; then echo "vercel-ignore: tagged preview, last deployed commit unavailable: build"; return 1; fi
     # No usable previous deployment: old behaviour, plus one merge-aware step.
     base=$(git rev-parse -q --verify HEAD^ 2>/dev/null) || return 1 # root commit: build
     if git rev-parse -q --verify "HEAD^^2" >/dev/null 2>&1; then
