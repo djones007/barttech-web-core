@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-12-31] Security updates for build tools
+
+### Fixed
+- `js-yaml` 4.3.2 to 4.3.3 (GHSA-2xrw-5p2q-h55j, high), `minimatch` 11.0.12 to 11.0.28, `@isaacs/nonrecursive-glob-match` 1.1.0 to 1.1.13 (GHSA-69rp-mmxg-f33g, GHSA-w4g8-mp59-hhc3, medium). Linter and build tools only. The minimum versions in `overrides` are raised.
+
 ## [2026-12-30] vercel-ignore: build tagged previews when last deploy is unfetchable
 
 ### Fixed
