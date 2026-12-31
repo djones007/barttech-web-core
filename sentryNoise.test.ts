@@ -250,6 +250,25 @@ test("our own consent handler failing when a blocker clicked it still reports", 
   assert.equal(isNoiseEvent(event), false);
 });
 
+test("drops a crypto-wallet extension's injected provider failing to connect", () => {
+  // Live shape: one frame, Object.connect in the extension's own script.
+  const event = stackEvent("Failed to connect to MetaMask", [
+    { filename: "app:///scripts/inpage.js", function: "Object.connect" },
+  ]);
+  assert.equal(isNoiseEvent(event), true);
+});
+
+test("keeps application errors that only resemble the wallet-extension one", () => {
+  const file = "app:///_next/static/chunks/app.js";
+  // Our code threw; the extension is only the caller.
+  assert.equal(
+    isNoiseEvent(stackEvent("Cannot read properties of null", [{ filename: "app:///scripts/inpage.js" }, { filename: file }])),
+    false,
+  );
+  assert.equal(isNoiseEvent(stackEvent("Failed to connect to MetaMask", [{ filename: file }])), false);
+  assert.equal(isNoiseEvent(stackEvent("x", [{ filename: "app:///_next/static/chunks/inpage.js" }])), false);
+});
+
 test("the same message, or a similar name, from application code still reports", () => {
   const file = "https://example.test/_next/static/chunks/app.js";
   assert.equal(isNoiseEvent(stackEvent("Not Implemented", [{ filename: file, function: "saveOrder" }])), false);

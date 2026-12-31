@@ -233,6 +233,24 @@ function isAutoConsentThrow(exceptions: NoiseException[]): boolean {
 }
 
 /**
+ * Crypto-wallet extensions inject a provider into every page, served from the extension's own
+ * `scripts/inpage.js`. When it cannot reach the extension it rejects unhandled ("Failed to connect to
+ * MetaMask"), with that script as the throwing frame.
+ *
+ * Matched on the file that THREW (Sentry lists the throwing frame last) and on the exact path suffix,
+ * never on the message or a bare `inpage.js`: an application error with the extension further up the
+ * stack must still report.
+ */
+const WALLET_INPAGE_FRAME = /(?:^|\/)scripts\/inpage\.js(?:[?#]|$)/;
+
+function isWalletExtensionThrow(exceptions: NoiseException[]): boolean {
+  return exceptions.some((e) => {
+    const frames = e.stacktrace?.frames ?? [];
+    return WALLET_INPAGE_FRAME.test(frames[frames.length - 1]?.filename ?? "");
+  });
+}
+
+/**
  * Next.js signals a redirect by THROWING, and that control-flow exception
  * reaches `beforeSend` looking exactly like an error. `@sentry/nextjs`'s client
  * wrapper filters it automatically; consumers that init `@sentry/react`
@@ -309,6 +327,7 @@ export function isNoiseEvent(event: NoiseEvent | undefined, hint?: NoiseEventHin
   if (exceptions.some((e) => isServerActionProbe(event, e.value ?? ""))) return true;
 
   if (isAutoConsentThrow(exceptions)) return true;
+  if (isWalletExtensionThrow(exceptions)) return true;
   if (isGoogleAppInjectedScript(event, frames)) return true;
   if (isMetaIosInAppInjectedScript(event, frames)) return true;
 
