@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2026-12-31b] sentryNoise: drop errors thrown by wallet extensions' inpage.js
+
+### Fixed
+- Sentry noise filter now drops errors thrown by crypto-wallet browser extensions' injected scripts/inpage.js (e.g. "Failed to connect to MetaMask"); application errors still report. (Fix Engine 249aaadb)
+
 ## [2026-12-31] Security updates for build tools
 
 ### Fixed
