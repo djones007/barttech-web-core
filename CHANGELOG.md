@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2027-01-01] attribution: store nothing on device without marketing consent
+
+### Fixed
+- Ad click ids and UTMs are no longer stored in the browser before marketing consent, and Reject all or withdrawing consent removes any stored copy. (Fix Engine 18d8d3d1)
+
 ## [2026-12-31] Security updates for build tools
 
 ### Fixed

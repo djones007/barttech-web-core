@@ -51,16 +51,23 @@ g.window = {
 const attribution = require("./attribution") as typeof import("./attribution");
 const { captureAttribution, getStoredUtmParams, getStoredClickIds, attributionQueryString } = attribution;
 
-const KEY = "test_attribution";
-const OPTS = { storageKey: KEY };
+// A fresh key per test: the module holds the touch in page memory, so a shared
+// key would carry one test's visitor into the next.
+let run = 0;
+let KEY = "";
+let OPTS = { storageKey: KEY };
 
-/** Grant marketing consent the way the real banner does, via the cookie. */
-function grantMarketing(): void {
-  const state = { necessary: true, analytics: true, marketing: true, version: 2, updatedAt: new Date().toISOString() };
+/** Record a choice the way the real banner does, via the cookie. */
+function choose(marketing: boolean): void {
+  const state = { necessary: true, analytics: marketing, marketing, version: 2, updatedAt: new Date().toISOString() };
   (g.document as { cookie: string }).cookie = `cookie_consent_v2=${encodeURIComponent(JSON.stringify(state))}`;
 }
+const grantMarketing = (): void => choose(true);
+const rejectAll = (): void => choose(false);
 
 beforeEach(() => {
+  KEY = `test_attribution_${++run}`;
+  OPTS = { storageKey: KEY };
   localStorageStub.clear();
   sessionStorageStub.clear();
   (g.document as { cookie: string }).cookie = "";
@@ -141,6 +148,7 @@ test("a url with no attribution returns what was stored, and clears nothing", ()
 });
 
 test("an expired record is dropped rather than credited forever", () => {
+  grantMarketing();
   const stale = {
     utm: { utm_source: "ancient" },
     paid: true,
@@ -152,23 +160,83 @@ test("an expired record is dropped rather than credited forever", () => {
   assert.deepEqual(getStoredUtmParams(OPTS), {}, "stale attribution is not returned");
 });
 
-test("without marketing consent the durable copy is not written, but the session copy is", () => {
-  currentSearch = "?utm_source=facebook&utm_medium=paid-social";
+test("before a choice nothing is stored on the device, and the journey still carries the touch", () => {
+  currentSearch = "?utm_source=google&utm_medium=cpc&gclid=EARLY";
   captureAttribution(OPTS);
 
   assert.equal(localStorageStub.getItem(KEY), null, "no 90-day identifier before consent");
-  assert.notEqual(sessionStorageStub.getItem(KEY), null, "per-tab mirror still carries the journey");
+  assert.equal(sessionStorageStub.getItem(KEY), null, "no per-tab identifier before consent either");
+
+  // Client-side navigation to the form: the url is clean, the touch is not lost.
+  currentSearch = "";
+  assert.equal(captureAttribution(OPTS).gclid, "EARLY");
+  assert.equal(getStoredUtmParams(OPTS).utm_source, "google");
 });
 
-test("with marketing consent the durable copy is written", () => {
+test("Reject all leaves nothing on the device, then or on later pages", () => {
+  currentSearch = "?utm_source=google&utm_medium=cpc&gclid=REFUSED";
+  captureAttribution(OPTS);
+
+  rejectAll();
+  attribution.promoteStoredAttribution(OPTS);
+  captureAttribution(OPTS);
+
+  assert.equal(localStorageStub.getItem(KEY), null);
+  assert.equal(sessionStorageStub.getItem(KEY), null);
+});
+
+test("withdrawing consent removes the copies written while it was in place", () => {
+  grantMarketing();
+  currentSearch = "?utm_source=google&utm_medium=cpc&gclid=WITHDRAWN";
+  captureAttribution(OPTS);
+  assert.notEqual(localStorageStub.getItem(KEY), null);
+
+  rejectAll();
+  attribution.promoteStoredAttribution(OPTS);
+
+  assert.equal(localStorageStub.getItem(KEY), null);
+  assert.equal(sessionStorageStub.getItem(KEY), null);
+});
+
+/** A session copy the previous version stored without asking. */
+function seedOldSessionCopies(legacySessionKey: string): void {
+  const record = { utm: { utm_source: "google" }, gclid: "OLD", paid: true, ts: Date.now() };
+  sessionStorageStub.setItem(KEY, JSON.stringify(record));
+  sessionStorageStub.setItem(legacySessionKey, JSON.stringify(record.utm));
+}
+
+test("a copy left by the previous version is removed and not revived after a refusal", () => {
+  const opts = { ...OPTS, legacySessionKey: `${KEY}_legacy` };
+  seedOldSessionCopies(opts.legacySessionKey);
+  rejectAll();
+
+  assert.equal(captureAttribution(opts).gclid, undefined);
+  assert.equal(sessionStorageStub.getItem(KEY), null);
+  assert.equal(sessionStorageStub.getItem(opts.legacySessionKey), null);
+});
+
+test("a copy left by the previous version comes off the device before a choice, and accepting restores it", () => {
+  const opts = { ...OPTS, legacySessionKey: `${KEY}_legacy` };
+  seedOldSessionCopies(opts.legacySessionKey);
+
+  assert.equal(captureAttribution(opts).gclid, "OLD", "the journey in progress is not lost");
+  assert.equal(sessionStorageStub.getItem(KEY), null);
+
+  grantMarketing();
+  attribution.promoteStoredAttribution(opts);
+  assert.equal(JSON.parse(localStorageStub.getItem(KEY) as string).gclid, "OLD");
+});
+
+test("with marketing consent both copies are written", () => {
   grantMarketing();
   currentSearch = "?utm_source=facebook&utm_medium=paid-social";
   captureAttribution(OPTS);
 
   assert.notEqual(localStorageStub.getItem(KEY), null);
+  assert.notEqual(sessionStorageStub.getItem(KEY), null);
 });
 
-test("promoteStoredAttribution copies the session touch into the durable store on later consent", () => {
+test("promoteStoredAttribution copies the touch in page memory into the durable store on later consent", () => {
   // The normal order of events: land from an ad, then accept the banner.
   currentSearch = "?utm_source=facebook&utm_medium=paid-social&fbclid=LATE";
   captureAttribution(OPTS);
@@ -204,6 +272,7 @@ test("stored values are length-capped so a hostile url cannot fill storage", () 
 });
 
 test("corrupt stored json is survived, not thrown over", () => {
+  grantMarketing();
   localStorageStub.setItem(KEY, "{not json");
   sessionStorageStub.setItem(KEY, "{not json");
   assert.deepEqual(getStoredUtmParams(OPTS), {});

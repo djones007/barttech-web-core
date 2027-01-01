@@ -27,7 +27,7 @@
  * when there is no `window`.
  */
 
-import { hasConsent } from "./consent";
+import { hasConsent, readConsent } from "./consent";
 
 export interface UtmParams {
   utm_source?: string;
@@ -89,7 +89,7 @@ interface StoredAttribution extends ClickIds {
  */
 export interface AttributionOptions {
   storageKey?: string;
-  /** A per-tab store written before consent is granted. See `writeStored`. */
+  /** A per-tab store an older implementation wrote. Read once to migrate, never written. */
   legacySessionKey?: string;
 }
 
@@ -111,13 +111,50 @@ function parseRecord(raw: string | null): StoredAttribution | null {
   return parsed;
 }
 
+/**
+ * The touch held in page memory, by storage key. This is what carries a visitor
+ * who has not accepted marketing cookies from the landing page to the form: it
+ * survives client-side navigation, puts nothing on their device, and is gone on
+ * a full page load.
+ */
+const pageMemory = new Map<string, StoredAttribution>();
+
 function readStored(opts?: AttributionOptions): StoredAttribution | null {
   if (!hasWindow()) return null;
   const key = keyOf(opts);
+  if (hasConsent("marketing")) return readDevice(opts) ?? pageMemory.get(key) ?? null;
+
+  // No marketing consent: nothing may stay on the device. A visitor who has not
+  // chosen YET keeps an earlier copy in memory, so accepting puts it back. One
+  // who refused or withdrew does not get a stored identifier revived.
+  if (readConsent() === null && !pageMemory.has(key)) {
+    const earlier = readDevice(opts);
+    if (earlier) pageMemory.set(key, earlier);
+  }
+  clearDevice(opts);
+  return pageMemory.get(key) ?? null;
+}
+
+/** Remove every on-device copy. Each store separately: one throwing must not spare the other. */
+function clearDevice(opts?: AttributionOptions): void {
+  const key = keyOf(opts);
   try {
-    // The 90-day store first, then the session-scoped mirror. The mirror is what
-    // carries a visitor who has not accepted marketing cookies through their
-    // current journey — see `writeStored`.
+    localStorage.removeItem(key);
+  } catch {
+    /* ignore */
+  }
+  try {
+    sessionStorage.removeItem(key);
+    if (opts?.legacySessionKey) sessionStorage.removeItem(opts.legacySessionKey);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** The copy on the visitor's device: the 90-day store, then the per-tab ones. */
+function readDevice(opts?: AttributionOptions): StoredAttribution | null {
+  const key = keyOf(opts);
+  try {
     const persisted = parseRecord(localStorage.getItem(key));
     if (persisted) return persisted;
     if (localStorage.getItem(key)) {
@@ -149,21 +186,23 @@ function readStored(opts?: AttributionOptions): StoredAttribution | null {
 /**
  * Persist the touch.
  *
- * The 90-day localStorage copy is marketing measurement that outlives the visit,
- * so it is gated on `marketing` consent — the same gate the ad tags go through.
- * Writing a 90-day identifier for ad attribution before the visitor has agreed
- * to it is exactly what PECR is about.
+ * Page memory always; the device only with `marketing` consent — the same gate
+ * the ad tags go through. BOTH browser stores are gated. Until 2027-01-01 the
+ * sessionStorage copy was written unconditionally on the reasoning that it dies
+ * with the tab, but PECR covers any non-essential storage on the device however
+ * short-lived, and a click id was found stored before the banner was answered
+ * and still there after "Reject all".
  *
- * The sessionStorage mirror is written unconditionally and is what makes this a
- * strict improvement rather than a trade: it is per-tab and dies with the tab,
- * which is all the previous implementations ever did, and it covers the common
- * journey (ad -> landing page -> form/checkout, one tab, one sitting) for a
- * visitor who never touches the banner. Accepting marketing later promotes the
- * session copy into the durable one — see `promoteStoredAttribution`.
+ * Page memory covers the common journey (ad -> landing page -> form/checkout by
+ * client-side navigation) for a visitor who never touches the banner. What it
+ * does not survive is a full page load. Accepting marketing later writes the
+ * touch to the device — see `promoteStoredAttribution`.
  */
 function writeStored(record: StoredAttribution, opts?: AttributionOptions): void {
   if (!hasWindow()) return;
   const key = keyOf(opts);
+  pageMemory.set(key, record);
+  if (!hasConsent("marketing")) return;
   const serialised = JSON.stringify(record);
   try {
     sessionStorage.setItem(key, serialised);
@@ -171,27 +210,27 @@ function writeStored(record: StoredAttribution, opts?: AttributionOptions): void
     /* ignore */
   }
   try {
-    if (hasConsent("marketing")) localStorage.setItem(key, serialised);
+    localStorage.setItem(key, serialised);
   } catch {
     /* ignore */
   }
 }
 
 /**
- * Copy whatever the current session holds into the 90-day store. Call it when
- * the visitor accepts marketing cookies AFTER landing, which is the normal
- * order of events: the banner is on the landing page, the ad's UTMs are already
- * in the URL, and the accept click arrives seconds later.
+ * Bring the device into line with the visitor's choice. Call it on EVERY consent
+ * change, not only on accept.
+ *
+ * Accepted: the touch held in page memory goes into the 90-day store. That is
+ * the normal order of events — the banner is on the landing page, the ad's UTMs
+ * are already in the URL, and the accept click arrives seconds later.
+ *
+ * Rejected, withdrawn or cleared: every copy on the device is removed.
  */
 export function promoteStoredAttribution(opts?: AttributionOptions): void {
   if (!hasWindow()) return;
-  try {
-    if (!hasConsent("marketing")) return;
-    const record = readStored(opts);
-    if (record) localStorage.setItem(keyOf(opts), JSON.stringify(record));
-  } catch {
-    /* ignore */
-  }
+  // Without consent, reading is also what clears the device — see `readStored`.
+  const record = readStored(opts);
+  if (record && hasConsent("marketing")) writeStored(record, opts);
 }
 
 function isPaidTouch(utm: UtmParams, ids: ClickIds): boolean {
