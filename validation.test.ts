@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { suggestEmailCorrection, isValidEmail } from "./validation";
+import { suggestEmailCorrection, isValidEmail, readBodyWithSizeLimit } from "./validation";
 
 const s = (e: string) => suggestEmailCorrection(e)?.suggestion ?? null;
 
@@ -68,4 +68,19 @@ test("validation.ts stays browser-safe: no node: imports", () => {
   const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "validation.ts"), "utf8") as string;
   assert.equal(/from\s+["']node:/.test(src), false);
   assert.equal(/require\(\s*["']node:/.test(src), false);
+});
+
+const post = (body: string) => new Request("https://site.example/", { method: "POST", body });
+
+test("readBodyWithSizeLimit refuses valid JSON that has no fields to read", async () => {
+  for (const raw of ["null", "5", "true", '"text"', "{bad"]) {
+    assert.deepEqual(await readBodyWithSizeLimit(post(raw)), { error: "Invalid request body", status: 400 }, raw);
+  }
+});
+
+test("readBodyWithSizeLimit still returns objects and arrays, and still caps the size", async () => {
+  assert.deepEqual(await readBodyWithSizeLimit(post('{"a":1}')), { body: { a: 1 } });
+  assert.deepEqual(await readBodyWithSizeLimit(post("{}")), { body: {} });
+  assert.deepEqual(await readBodyWithSizeLimit(post("[1]")), { body: [1] });
+  assert.deepEqual(await readBodyWithSizeLimit(post('{"a":"xxxxxxxx"}'), 4), { error: "Request too large", status: 413 });
 });

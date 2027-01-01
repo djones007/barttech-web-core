@@ -87,7 +87,7 @@ export function fieldLengthError(
 /**
  * Read the body with a hard byte cap AND parse it as JSON. Returns `{ body: T }`
  * on success or `{ error, status }` on any failure (too large / empty / invalid
- * JSON) — narrow with `if ("error" in result)`. Measures the actual stream
+ * JSON / not an object or array) — narrow with `if ("error" in result)`. Measures the actual stream
  * (Content-Length can be spoofed).
  */
 export async function readBodyWithSizeLimit<T>(
@@ -117,11 +117,18 @@ export async function readBodyWithSizeLimit<T>(
     merged.set(chunk, offset);
     offset += chunk.byteLength;
   }
+  let parsed: unknown;
   try {
-    return { body: JSON.parse(new TextDecoder().decode(merged)) as T };
+    parsed = JSON.parse(new TextDecoder().decode(merged));
   } catch {
     return { error: "Invalid request body", status: 400 };
   }
+  // `null`, `5` and `"x"` are valid JSON, but every caller goes on to read fields off the
+  // body, and reading one off null throws. Arrays pass: a caller may expect a list.
+  if (parsed === null || typeof parsed !== "object") {
+    return { error: "Invalid request body", status: 400 };
+  }
+  return { body: parsed as T };
 }
 
 /**

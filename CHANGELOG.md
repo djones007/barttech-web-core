@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2027-01-01b] readBodyWithSizeLimit refuses a JSON body that is not an object or array
+
+### Fixed
+- A request body of `null`, a number, a boolean or a bare string is valid JSON, so it was handed to the route, and reading a field off `null` crashed it with a 500. It now returns the same 400 as invalid JSON. Objects and arrays are unchanged.
+
 ## [2027-01-01] emailGate: check email length before the pattern (d21a30f0)
 
 ### Fixed
