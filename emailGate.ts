@@ -132,7 +132,8 @@ const cache = new Map<string, { verdict: EmailVerdict; at: number }>();
 export async function verifyEmailGate(rawEmail: unknown, deps: EmailGateDeps = {}): Promise<EmailVerdict> {
   if (typeof rawEmail !== "string") return { ok: true, checked: "skipped" };
   const email = rawEmail.trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+  // Length first: the pattern backtracks quadratically on a long run of dots.
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return withSuggestion(email, { ok: false, reason: "syntax", checked: "syntax" });
   }
   if (!deps.noCache) {

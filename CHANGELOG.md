@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) — grouped by date, newest first. Entries use **Added** (new features), **Changed** (behavior changes), **Fixed** (bug fixes), **Removed** (deleted features).
 
+## [2027-01-01] emailGate: check email length before the pattern (d21a30f0)
+
+### Fixed
+- Fixed: the email gate now checks address length before running the pattern, so a crafted over-long address can no longer burn about 2s of CPU. (Fix Engine d21a30f0)
+
 ## [2026-12-31] Security updates for build tools
 
 ### Fixed

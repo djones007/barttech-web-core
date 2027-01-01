@@ -34,6 +34,13 @@ test("non-string input is skipped, not rejected", async () => {
 test("rejects bad syntax", async () => {
   for (const e of ["nope", "a@b", "a b@c.com", "@x.com"]) assert.equal((await verifyEmailGate(e, base)).reason, "syntax", e);
 });
+test("rejects an over-long address without running the pattern on it", async () => {
+  const start = performance.now();
+  const v = await verifyEmailGate("a@" + ".".repeat(32000) + "@", base);
+  const ms = performance.now() - start;
+  assert.deepEqual(v, { ok: false, reason: "syntax", checked: "syntax" });
+  assert.ok(ms < 500, `took ${Math.round(ms)}ms`);
+});
 test("rejects invalid, disposable and spamtrap", async () => {
   for (const [s, r] of [["invalid", "invalid"], ["disposable", "disposable"], ["spamtrap", "spamtrap"]] as const) {
     const v = await verifyEmailGate("a@acme.com", { ...base, hasMx: mx(true), reoonStatus: st(s) });
